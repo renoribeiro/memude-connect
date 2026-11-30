@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { AlarmClockPlus, Building2, ChevronDown, Info, LifeBuoy, Sparkles } from 'lucide-react';
+import { AlarmClockPlus, Building2, ChevronDown, Info, LifeBuoy, MoreVertical, Sparkles } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { NovoLembrete } from '@/components/app/NovoLembrete';
+import { useTelaLarga } from '@/hooks/useTelaLarga';
 import { PedirAjuda } from '@/components/app/PedirAjuda';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
@@ -10,7 +12,6 @@ import { PainelCliente } from '@/components/conversas/PainelCliente';
 import { ImoveisParaCliente } from '@/components/app/ImoveisParaCliente';
 import { useConversa } from '@/hooks/conversas/dados';
 import { useAuth } from '@/hooks/useAuth';
-import { telefoneLegivel } from '@/lib/conversas/formato';
 
 export default function AppChat() {
   const { id } = useParams<{ id: string }>();
@@ -18,6 +19,7 @@ export default function AppChat() {
   const { user } = useAuth();
   const { data: conv, isLoading, isError } = useConversa(id ?? null, 30_000);
   const [painel, setPainel] = useState<'ficha' | 'imoveis' | null>(null);
+  const larga = useTelaLarga();
   const [lembrete, setLembrete] = useState(false);
   const [ajuda, setAjuda] = useState(false);
 
@@ -27,30 +29,42 @@ export default function AppChat() {
   if (!id || (!isLoading && !isError && conv === null)) return <Navigate to="/app/conversas" replace />;
   const lead = conv?.leads as unknown as { nome?: string } | null;
   const numero = conv?.conv_numeros as unknown as { nome?: string; status?: string } | null;
-  const nome = lead?.nome || conv?.nome_contato || telefoneLegivel(conv?.telefone);
+  // O corretor não vê o telefone do cliente (o atendimento fica no WhatsApp da MeMude)
+  const nome = lead?.nome || conv?.nome_contato || 'Cliente';
   // Aberto direto pela notificação não há tela anterior no app: volta para Conversas
   const voltar = () => (location.key === 'default' ? navigate('/app/conversas') : navigate(-1));
 
   return (
     <>
-      <ChatConversa key={id} conversaId={id} nome={conv ? nome : '…'} foto={conv?.foto_url} telefone={conv?.telefone ?? ''} etapa={conv?.etapa ?? 'novo'}
+      <ChatConversa key={id} conversaId={id} nome={conv ? nome : '…'} foto={conv?.foto_url} telefone="" etapa={conv?.etapa ?? 'novo'}
+        subtitulo={numero?.status && numero.status !== 'aberto' ? 'WhatsApp da MeMude desconectado' : 'Pelo WhatsApp da MeMude'}
         numeroNome={numero?.nome} numeroStatus={numero?.status} podeResponder={!conv || conv.dono_id === user?.id} lerNoWhatsApp={!!conv && conv.dono_id === user?.id}
-        compacto aoVoltar={voltar} aoAbrirFicha={() => setPainel('ficha')}
+        compacto aoVoltar={larga ? undefined : voltar} aoAbrirFicha={() => setPainel('ficha')}
         topo={conv ? <ResumoAnterior conv={conv as unknown as ConvResumo} /> : undefined}
-        acoes={(
+        acoes={larga ? (
+          // Computador: espaço sobra, todas as ações à vista
+          <div className="flex shrink-0 items-center gap-1">
+            <Button variant="ghost" size="sm" className="h-9 rounded-full text-mm-roxo" onClick={() => setAjuda(true)}><LifeBuoy className="h-4 w-4" /> Pedir ajuda</Button>
+            <Button variant="ghost" size="sm" className="h-9 rounded-full" onClick={() => setLembrete(true)}><AlarmClockPlus className="h-4 w-4" /> Lembrete</Button>
+            <Button variant="ghost" size="sm" className="h-9 rounded-full" onClick={() => setPainel('imoveis')}><Building2 className="h-4 w-4" /> Imóveis</Button>
+            <Button variant="ghost" size="sm" className="h-9 rounded-full" onClick={() => setPainel('ficha')}><Info className="h-4 w-4" /> Ficha</Button>
+          </div>
+        ) : (
+          // Celular: a ficha à vista e o resto no menu (o nome do cliente não fica cortado)
           <div className="flex shrink-0">
-            <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full text-mm-roxo" onClick={() => setAjuda(true)} aria-label="Pedir ajuda ao closer sobre este cliente">
-              <LifeBuoy className="h-5 w-5" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full" onClick={() => setLembrete(true)} aria-label="Criar lembrete para este cliente">
-              <AlarmClockPlus className="h-5 w-5" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full" onClick={() => setPainel('imoveis')} aria-label="Imóveis para enviar">
-              <Building2 className="h-5 w-5" />
-            </Button>
             <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full" onClick={() => setPainel('ficha')} aria-label="Ficha do cliente">
               <Info className="h-5 w-5" />
             </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-10 w-10 rounded-full" aria-label="Mais ações"><MoreVertical className="h-5 w-5" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="tema-memude w-56">
+                <DropdownMenuItem className="h-11 gap-3 text-[15px] font-semibold text-mm-roxo" onSelect={() => setAjuda(true)}><LifeBuoy className="h-5 w-5" /> Pedir ajuda ao closer</DropdownMenuItem>
+                <DropdownMenuItem className="h-11 gap-3 text-[15px]" onSelect={() => setLembrete(true)}><AlarmClockPlus className="h-5 w-5" /> Criar lembrete</DropdownMenuItem>
+                <DropdownMenuItem className="h-11 gap-3 text-[15px]" onSelect={() => setPainel('imoveis')}><Building2 className="h-5 w-5" /> Imóveis para enviar</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         )} />
       <PedirAjuda aberto={ajuda} aoFechar={() => setAjuda(false)} conversaId={id} />

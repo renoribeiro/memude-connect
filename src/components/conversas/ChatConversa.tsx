@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowLeft, Loader2, Lock, WifiOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -54,6 +54,16 @@ export function ChatConversa({
   useEffect(() => { setLimite(120); setRespondeA(null); setNovasAbaixo(0); noFim.current = true; qtdAnterior.current = 0; }, [conversaId]);
 
   const porId = useMemo(() => new Map(msgs.map((m) => [m.id, m])), [msgs]);
+  // Mensagens agrupadas por dia (cada grupo tem a sua data fixa no topo enquanto está na tela)
+  const dias = useMemo(() => {
+    const grupos: { chave: string; itens: { m: MensagemLocal; i: number }[] }[] = [];
+    msgs.forEach((m, i) => {
+      const ultimo = grupos[grupos.length - 1];
+      if (ultimo && mesmoDia(ultimo.itens[0].m.criado_em, m.criado_em)) ultimo.itens.push({ m, i });
+      else grupos.push({ chave: m.id, itens: [{ m, i }] });
+    });
+    return grupos;
+  }, [msgs]);
   const ultimaEntrada = useMemo(() => [...msgs].reverse().find((m) => m.direcao === 'entrada')?.id, [msgs]);
 
   // Marca como lida ao abrir, quando chega mensagem nova com a conversa na tela e ao voltar para a aba
@@ -162,27 +172,27 @@ export function ChatConversa({
             </div>
             {topo}
             {msgs.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Nenhuma mensagem ainda. Mande a primeira.</p>}
-            {msgs.map((m, i) => {
-              const anterior = msgs[i - 1];
-              const novoDia = !anterior || !mesmoDia(anterior.criado_em, m.criado_em);
-              const mudouAutor = !anterior || anterior.direcao !== m.direcao || anterior.autor_id !== m.autor_id || novoDia;
-              return (
-                <Fragment key={m.id}>
-                  {novoDia && (
-                    <div className="sticky top-0 z-10 my-3 flex justify-center">
-                      <span className="rounded-full bg-card/95 px-3 py-1 text-[11px] font-bold text-muted-foreground ring-1 ring-mm-borda-suave first-letter:uppercase">
-                        {separadorDia(m.criado_em)}
-                      </span>
+            {/* Um bloco por dia: a data fica presa no topo só enquanto aquele dia está na tela (a do dia seguinte empurra) */}
+            {dias.map((dia) => (
+              <section key={dia.chave} aria-label={separadorDia(dia.itens[0].m.criado_em)}>
+                <div className="pointer-events-none sticky top-1 z-10 my-3 flex justify-center">
+                  <span className="rounded-full bg-card/95 px-3 py-1 text-[11px] font-bold text-muted-foreground shadow-sm ring-1 ring-mm-borda-suave backdrop-blur first-letter:uppercase">
+                    {separadorDia(dia.itens[0].m.criado_em)}
+                  </span>
+                </div>
+                {dia.itens.map(({ m, i }) => {
+                  const anterior = msgs[i - 1];
+                  const mudouAutor = !anterior || anterior.direcao !== m.direcao || anterior.autor_id !== m.autor_id || !mesmoDia(anterior.criado_em, m.criado_em);
+                  return (
+                    <div key={m.id} className={cn(mudouAutor && i > 0 && 'mt-2')}>
+                      <Bolha m={m} citada={m.responde_a ? porId.get(m.responde_a) : null}
+                        mostrarAutor={variosAutores && mudouAutor} aoResponder={podeResponder ? setRespondeA : undefined}
+                        aoReenviar={tentarDeNovo} reenviando={reenviar.isPending && reenviar.variables === m.id} />
                     </div>
-                  )}
-                  <div className={cn(mudouAutor && i > 0 && 'mt-2')}>
-                    <Bolha m={m} citada={m.responde_a ? porId.get(m.responde_a) : null}
-                      mostrarAutor={variosAutores && mudouAutor} aoResponder={podeResponder ? setRespondeA : undefined}
-                      aoReenviar={tentarDeNovo} reenviando={reenviar.isPending && reenviar.variables === m.id} />
-                  </div>
-                </Fragment>
-              );
-            })}
+                  );
+                })}
+              </section>
+            ))}
           </>
         )}
         {novasAbaixo > 0 && (

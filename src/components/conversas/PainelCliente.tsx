@@ -116,7 +116,7 @@ export function PainelCliente({ conversaId, equipe }: { conversaId: string; equi
   }
   const lead = conv.leads as unknown as { id: string; nome: string; status_atendimento: string | null; empreendimento_id: string | null; fonte: string | null; observacoes: string | null; empreendimentos: { nome: string } | null } | null;
   const numero = conv.conv_numeros as unknown as { nome: string; status: string } | null;
-  const nome = lead?.nome || conv.nome_contato || telefoneLegivel(conv.telefone);
+  const nome = lead?.nome || conv.nome_contato || (equipe ? telefoneLegivel(conv.telefone) : 'Cliente');
   const minha = conv.dono_id === user?.id;
   const meusAlertas = alertas.filter((a) => a.conversa_id === conversaId);
   const outras = sugestoes.filter((s) => s.tipo !== 'resposta');
@@ -128,9 +128,12 @@ export function PainelCliente({ conversaId, equipe }: { conversaId: string; equi
       <div className="text-center">
         <AvatarContato nome={nome} chave={conversaId} foto={conv?.foto_url} tamanho="xl" className="mx-auto" />
         <h2 className="mt-2 text-xl leading-tight">{nome}</h2>
-        <button type="button" onClick={copiar} className="mt-0.5 inline-flex items-center gap-1 rounded-md px-1 text-sm text-muted-foreground hover:text-primary">
-          {telefoneLegivel(conv.telefone)} <Copy className="h-3 w-3" aria-label="Copiar telefone" />
-        </button>
+        {/* Telefone só para a equipe: o corretor atende pelo WhatsApp da MeMude */}
+        {equipe && (
+          <button type="button" onClick={copiar} className="mt-0.5 inline-flex items-center gap-1 rounded-md px-1 text-sm text-muted-foreground hover:text-primary">
+            {telefoneLegivel(conv.telefone)} <Copy className="h-3 w-3" aria-label="Copiar telefone" />
+          </button>
+        )}
         <div className="mt-2 flex items-center justify-center gap-3 text-xs text-muted-foreground">
           <Temperatura valor={conv.temperatura} comRotulo />
           {numero && <span>via {numero.nome}</span>}

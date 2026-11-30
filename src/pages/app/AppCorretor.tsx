@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { CalendarDays, CircleUserRound, House, Loader2, MessagesSquare, Users } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { cn } from '@/lib/utils';
@@ -10,6 +10,9 @@ import { ConviteNovo } from '@/components/app/ConviteNovo';
 import { BotaoAjuda, PedirAjuda } from '@/components/app/PedirAjuda';
 import { ComoFoiVisita } from '@/components/app/ComoFoiVisita';
 import { useVisitasParaContar } from '@/hooks/conversas/app';
+import { useTelaLarga } from '@/hooks/useTelaLarga';
+import { MenuLateral } from '@/components/app/MenuLateral';
+import type { ConversaItem } from '@/lib/conversas/tipos';
 import AppInicio from './AppInicio';
 
 const AppConversas = lazy(() => import('./AppConversas'));
@@ -33,6 +36,29 @@ function Carregando() {
   return <div className="flex flex-1 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
 }
 
+type Lista = { conversas: ConversaItem[]; carregando: boolean; erro: boolean; tentar: () => void };
+
+/** Computador: lista de conversas à esquerda e a conversa aberta à direita (sem trocar de tela). */
+function ConversasDuasColunas(props: Lista) {
+  const { id } = useParams<{ id: string }>();
+  return (
+    <div className="flex min-h-0 flex-1">
+      <div className="flex w-[380px] shrink-0 flex-col border-r border-mm-borda-suave xl:w-[420px]">
+        <AppConversas {...props} ativaId={id} />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col bg-muted/30">
+        {id ? <AppChat key={id} /> : (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+            <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-mm-lilas text-primary"><MessagesSquare className="h-8 w-8" aria-hidden /></span>
+            <p className="text-lg font-bold">Escolha uma conversa</p>
+            <p className="max-w-xs text-sm text-muted-foreground">Seus clientes aparecem à esquerda. As mensagens saem pelo WhatsApp da MeMude.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** App do corretor: uma tela por vez, barra inferior, feito para o polegar. Também funciona no computador. */
 export default function AppCorretor() {
   const { pathname, search } = useLocation();
@@ -44,6 +70,8 @@ export default function AppCorretor() {
   useMensagensDoServiceWorker();
 
   const [ajuda, setAjuda] = useState(false);
+  const larga = useTelaLarga();
+  const rotaConversas = pathname.startsWith('/app/conversas') || noChat;
   // Retorno obrigatório: 1 hora depois do horário da visita, o app pede o retorno e só fecha quando o corretor envia
   const { data: paraContar = [] } = useVisitasParaContar();
   const [agora, setAgora] = useState(() => Date.now());
@@ -85,13 +113,16 @@ export default function AppCorretor() {
   }, [naoLidas]);
 
   return (
-    <div className="tema-memude relative flex h-[100dvh] flex-col overflow-hidden bg-background text-foreground md:sombra-elevada md:mx-auto md:max-w-[480px] md:border-x md:border-mm-borda-suave">
-      <main data-sob-convite className="flex min-h-0 flex-1 flex-col">
+    // Celular: tela cheia. Tablet: moldura de celular centralizada. Computador: menu lateral + conteúdo na largura certa.
+    <div className="tema-memude relative flex h-[100dvh] overflow-hidden bg-background text-foreground md:max-lg:sombra-elevada md:max-lg:mx-auto md:max-lg:max-w-[480px] md:max-lg:border-x md:max-lg:border-mm-borda-suave">
+      {larga && <MenuLateral abas={ABAS} naoLidas={naoLidas} aoPedirAjuda={() => setAjuda(true)} />}
+      <div className="relative flex min-w-0 flex-1 flex-col">
+      <main data-sob-convite className={cn('flex min-h-0 flex-1 flex-col', larga && !rotaConversas && 'mx-auto w-full max-w-4xl')}>
         <Suspense fallback={<Carregando />}>
           <Routes>
             <Route index element={<AppInicio {...lista} />} />
-            <Route path="conversas" element={<AppConversas {...lista} />} />
-            <Route path="c/:id" element={<AppChat />} />
+            <Route path="conversas" element={larga ? <ConversasDuasColunas {...lista} /> : <AppConversas {...lista} />} />
+            <Route path="c/:id" element={larga ? <ConversasDuasColunas {...lista} /> : <AppChat />} />
             <Route path="agenda" element={<AppAgenda />} />
             <Route path="clientes" element={<AppClientes {...lista} />} />
             <Route path="imoveis" element={<AppImoveis />} />
@@ -106,13 +137,13 @@ export default function AppCorretor() {
         </Suspense>
       </main>
 
-      {!noChat && (
+      {!noChat && !larga && (
         <BotaoAjuda aoTocar={() => setAjuda(true)} className="absolute bottom-[calc(80px+env(safe-area-inset-bottom))] right-4 z-30" />
       )}
       <PedirAjuda aberto={ajuda} aoFechar={() => setAjuda(false)} />
       <ComoFoiVisita visita={cobrar} aberto={!!cobrar && !convites.length && !conviteAberto && !ajuda} aoFechar={() => undefined} obrigatorio />
 
-      {!noChat && (
+      {!noChat && !larga && (
         <nav data-sob-convite className="grid shrink-0 grid-cols-5 border-t border-mm-borda-suave bg-card pb-[env(safe-area-inset-bottom)]" aria-label="Navegação do app">
           {ABAS.map((a) => (
             <NavLink key={a.to} to={a.to} end={a.fim}
@@ -133,6 +164,8 @@ export default function AppCorretor() {
           ))}
         </nav>
       )}
+
+      </div>
 
       <ConviteNovo convites={convites} abrirId={conviteAberto} aoFecharAberto={() => setConviteAberto(null)} aoAceitar={(id) => navigate(id ? `/app/c/${id}` : '/app/agenda')} />
     </div>

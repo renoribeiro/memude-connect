@@ -122,15 +122,20 @@ export function useMensagens(conversaId: string | null, limite = 120) {
   return consulta;
 }
 
+// O corretor não recebe o telefone do cliente (nem o identificador do WhatsApp, que contém o número)
+const SEL_EQUIPE = '*, conv_numeros(nome, status), leads(id, nome, status_atendimento, qualificacao, empreendimento_id, fonte, observacoes, empreendimentos(nome))' as const;
+const SEL_CORRETOR = 'id, numero_id, lead_id, nome_contato, dono_id, dono_papel, etapa, ultima_mensagem_em, ultima_previa, ultima_direcao, aguardando_desde, resumo_ia, temperatura, ia_pendente_desde, ia_analisada_em, arquivada, criada_em, ia_falta, foto_url, foto_em, arquivada_em, conv_numeros(nome, status), leads(id, nome, status_atendimento, qualificacao, empreendimento_id, fonte, observacoes, empreendimentos(nome))';
+
 export function useConversa(conversaId: string | null, conferirCada?: number) {
+  const { isComercial } = useAuth();
   return useQuery({
-    queryKey: ['conversas', 'uma', conversaId],
+    queryKey: ['conversas', 'uma', conversaId, isComercial],
     enabled: !!conversaId,
     // Quem perde a conversa (transferida) não recebe o evento em tempo real (RLS): confere de tempos em tempos
     refetchInterval: conferirCada,
     queryFn: async () => {
       const { data, error } = await supabase.from('conversas')
-        .select('*, conv_numeros(nome, status), leads(id, nome, status_atendimento, qualificacao, empreendimento_id, fonte, observacoes, empreendimentos(nome))')
+        .select((isComercial ? SEL_EQUIPE : SEL_CORRETOR) as typeof SEL_EQUIPE)
         .eq('id', conversaId!).maybeSingle();
       if (error) throw error;
       return data;

@@ -184,7 +184,7 @@ export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto }: {
         </div>
       </div>
 
-      <div className="shrink-0 space-y-3 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2">
+      <div className="w-full shrink-0 space-y-3 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 lg:mx-auto lg:max-w-sm lg:px-0 lg:pb-12">
         {recusando ? (
           <div className="tema-memude space-y-2 rounded-[22px] bg-card p-3 text-card-foreground">
             <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={200} autoFocus placeholder="Por que não pode? (ex.: já tenho visita nesse horário)" className="text-base" />

@@ -21,8 +21,8 @@ const FILTROS = [
 ] as const;
 type FiltroApp = (typeof FILTROS)[number]['v'];
 
-export default function AppConversas({ conversas, carregando, erro, tentar }: {
-  conversas: ConversaItem[]; carregando?: boolean; erro?: boolean; tentar?: () => void;
+export default function AppConversas({ conversas, carregando, erro, tentar, ativaId }: {
+  conversas: ConversaItem[]; carregando?: boolean; erro?: boolean; tentar?: () => void; ativaId?: string;
 }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -91,7 +91,7 @@ export default function AppConversas({ conversas, carregando, erro, tentar }: {
             titulo={busca ? 'Ninguém encontrado' : filtro === 'arquivadas' ? 'Nada arquivado' : filtro === 'todas' ? 'Nenhum cliente ainda' : 'Tudo respondido'}
             texto={filtro === 'arquivadas' && !busca ? 'Conversas arquivadas voltam sozinhas quando o cliente escreve.'
               : filtro === 'todas' && !busca ? 'Quando você aceitar um cliente novo, a conversa dele aparece aqui.' : 'Volte para "Todas" para ver seus clientes.'} />
-        ) : lista.map((c) => <ItemConversa key={c.id} c={c} ativa={false} agora={agora} semDono aoAbrir={(id) => navigate(`/app/c/${id}`)} />)}
+        ) : lista.map((c) => <ItemConversa key={c.id} c={c} ativa={c.id === ativaId} agora={agora} semDono aoAbrir={(id) => navigate(`/app/c/${id}`)} />)}
       </div>
     </>
   );

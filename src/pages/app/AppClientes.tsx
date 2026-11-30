@@ -81,7 +81,7 @@ export default function AppClientes({ conversas, carregando, erro, tentar }: {
             {buscando && (
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                <Input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome ou telefone" aria-label="Buscar cliente"
+                <Input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome do cliente" aria-label="Buscar cliente"
                   className="h-12 pl-10 text-base" inputMode="search" />
               </div>
             )}
@@ -170,7 +170,7 @@ export default function AppClientes({ conversas, carregando, erro, tentar }: {
             <FalhaCarregar aoTentar={() => clientes.refetch()} texto="Não foi possível carregar seus clientes." />
           ) : !daLista.length ? (
             <Vazio icone={Users} titulo={busca ? 'Ninguém encontrado' : filtro === 'todos' ? 'Nenhum cliente ainda' : 'Ninguém neste filtro'}
-              texto={busca ? 'Tente outro nome ou parte do telefone.' : filtro === 'todos' ? 'Quando você aceitar um cliente novo, ele aparece aqui.' : 'Volte para "Todos" para ver seus clientes.'} />
+              texto={busca ? 'Tente outro nome.' : filtro === 'todos' ? 'Quando você aceitar um cliente novo, ele aparece aqui.' : 'Volte para "Todos" para ver seus clientes.'} />
           ) : (
             <ul className="space-y-2">
               {daLista.map((c) => {

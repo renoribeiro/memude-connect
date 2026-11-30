@@ -117,7 +117,7 @@ export default function AppInicio({ conversas, carregando, erro, tentar }: {
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6">
       {/* Cabeçalho da marca: me mude | CONNECT e o sino com o que espera por você */}
       <div className="flex items-center justify-between px-5 pb-1 pt-[max(0.9rem,env(safe-area-inset-top))]">
-        <Marca rotulo="Connect" />
+        <Marca rotulo="Connect" className="lg:invisible" />
         <button type="button" onClick={() => navigate('/app/conversas?filtro=aguardando')}
           aria-label={avisos ? `${avisos} cliente(s) esperando você` : 'Avisos'}
           className="relative flex h-11 w-11 items-center justify-center rounded-2xl border border-mm-borda-suave bg-card text-primary shadow-sm transition active:scale-95">

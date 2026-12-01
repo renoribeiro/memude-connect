@@ -46,7 +46,8 @@ export function AIMetricsCard() {
             const { data: aiVisits } = await db
                 .from("visitas")
                 .select("id")
-                .eq("origem", "whatsapp_ai");
+                .eq("origem", "whatsapp_ai")
+                .is("deleted_at", null);
 
             const convs = conversations || [];
             const quals = qualifications || [];

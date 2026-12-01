@@ -71,8 +71,8 @@ const AdminDashboard = () => {
         supabase.from('leads').select('id', { count: 'exact', head: true }).gte('created_at', today),
         supabase.from('corretores').select('id', { count: 'exact', head: true }),
         supabase.from('corretores').select('id', { count: 'exact', head: true }).eq('status', 'ativo'),
-        supabase.from('visitas').select('id', { count: 'exact', head: true }).eq('data_visita', today),
-        supabase.from('visitas').select('id', { count: 'exact', head: true }).gte('data_visita', weekAgo),
+        supabase.from('visitas').select('id', { count: 'exact', head: true }).eq('data_visita', today).is('deleted_at', null),
+        supabase.from('visitas').select('id', { count: 'exact', head: true }).gte('data_visita', weekAgo).is('deleted_at', null),
         supabase.from('vendas').select('id', { count: 'exact', head: true }).neq('status', 'cancelada'),
       ]);
 

@@ -6,7 +6,10 @@ const selects = {
   empreendimentos: 'id,nome,endereco,descricao,ativo,tipo_imovel,updated_at,construtoras(nome)',
   leads: 'id,nome,telefone,email,empreendimento_id,corretor_designado_id,observacoes,origem,status,deleted_at,updated_at',
   vendas: 'id,lead_id,empreendimento_id,corretor_id,valor_imovel,comissao_percentual,imposto_percentual,valor_comissao_bruta,valor_imposto,valor_comissao_liquida,valor_corretor,valor_memude,is_venda_direta,status,data_venda,data_pagamento,observacoes,torre,unidade,comprovantes,updated_at',
+  // Recurso novo e opcional: o Financeiro só recebe se pedir (o importador atual não pede, então nada muda lá).
+  bonus: 'id,venda_id,descricao,valor,imposto_percentual,percentual_corretor,valor_imposto,valor_liquido,valor_corretor,valor_memude,status,data_pagamento,updated_at,vendas!inner(historica)',
 } as const
+const tabelas: Partial<Record<keyof typeof selects, string>> = { bonus: 'venda_bonus' }
 
 type Resource = keyof typeof selects
 
@@ -51,14 +54,19 @@ Deno.serve(async request => {
   const resource = body.resource as Resource
   const offset = body.offset ?? 0
   if (!Number.isSafeInteger(offset) || offset < 0) return Response.json({ error: 'Paginação inválida.' }, { status: 400 })
-  const { data, error } = await supabase
-    .from(resource)
-    .select(selects[resource])
+  let query = supabase.from(tabelas[resource] ?? resource).select(selects[resource])
+  // Venda histórica (importada da planilha) já foi lançada à mão no Financeiro: nunca é exportada.
+  if (resource === 'vendas') query = query.eq('historica', false)
+  if (resource === 'bonus') query = query.eq('vendas.historica', false)
+  const { data, error } = await query
     .order('id')
     .range(offset, offset + PAGE_SIZE - 1)
 
   if (error)
     return Response.json({ error: error.message }, { status: 502 })
 
-  return await responderJson(request, { data: data ?? [], nextOffset: (data?.length ?? 0) === PAGE_SIZE ? offset + PAGE_SIZE : null })
+  const linhas = resource === 'bonus'
+    ? (data ?? []).map(({ vendas: _venda, ...bonus }: Record<string, unknown>) => bonus)
+    : data ?? []
+  return await responderJson(request, { data: linhas, nextOffset: (data?.length ?? 0) === PAGE_SIZE ? offset + PAGE_SIZE : null })
 })

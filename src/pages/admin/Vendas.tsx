@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import DashboardLayout from '@/components/layout/DashboardLayout';
@@ -68,7 +68,11 @@ interface Venda {
     observacoes: string | null;
     torre: string | null;
     unidade: string | null;
+    historica: boolean;
+    corretor_externo: string | null;
     created_at: string;
+    venda_financeiro_status: { total: number; recebido: number; titulos: number; titulos_recebidos: number; ultimo_recebimento: string | null } | null;
+    venda_bonus: { valor: number; valor_corretor: number | null; valor_memude: number | null; status: string }[];
     leads: { nome: string; telefone: string } | null;
     empreendimentos: { nome: string } | null;
     corretores: { profiles: { first_name: string; last_name: string } } | null;
@@ -83,10 +87,19 @@ const statusConfig: Record<string, { label: string; variant: 'default' | 'second
     cancelada: { label: 'Cancelada', variant: 'destructive' },
 };
 
+const dataBR = (iso: string | null | undefined) => iso ? new Date(iso.slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : null;
+const nomeMes = (mes: string) => {
+    const texto = new Date(mes + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    return texto.charAt(0).toUpperCase() + texto.slice(1);
+};
+const bonusPagos = (v: Venda, campo: 'valor_corretor' | 'valor_memude') =>
+    (v.venda_bonus ?? []).filter(b => b.status === 'paga').reduce((t, b) => t + Number(b[campo] ?? 0), 0);
+
 const Vendas = () => {
     const queryClient = useQueryClient();
     const [searchTerm, setSearchTerm] = useState('');
     const [filterStatus, setFilterStatus] = useState<string>('all');
+    const [filterMes, setFilterMes] = useState<string>('all');
     const [modalOpen, setModalOpen] = useState(false);
     const [selectedVendaId, setSelectedVendaId] = useState<string | null>(null);
     const [vendaToDelete, setVendaToDelete] = useState<Venda | null>(null);
@@ -101,8 +114,11 @@ const Vendas = () => {
           *,
           leads ( nome, telefone ),
           empreendimentos ( nome ),
-          corretores ( profiles ( first_name, last_name ) )
+          corretores ( profiles ( first_name, last_name ) ),
+          venda_financeiro_status ( total, recebido, titulos, titulos_recebidos, ultimo_recebimento ),
+          venda_bonus ( valor, valor_corretor, valor_memude, status )
         `)
+                .order('data_venda', { ascending: false })
                 .order('created_at', { ascending: false });
 
             if (filterStatus && filterStatus !== 'all') {
@@ -116,7 +132,8 @@ const Vendas = () => {
                 return (data as Venda[]).filter(v =>
                     v.leads?.nome?.toLowerCase().includes(searchTerm.toLowerCase()) ||
                     v.empreendimentos?.nome?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                    (v.corretores?.profiles ? `${v.corretores.profiles.first_name} ${v.corretores.profiles.last_name}`.toLowerCase().includes(searchTerm.toLowerCase()) : false)
+                    (v.corretores?.profiles ? `${v.corretores.profiles.first_name} ${v.corretores.profiles.last_name}`.toLowerCase().includes(searchTerm.toLowerCase()) : false) ||
+                    (v.corretor_externo?.toLowerCase().includes(searchTerm.toLowerCase()) ?? false)
                 );
             }
 
@@ -124,18 +141,39 @@ const Vendas = () => {
         },
     });
 
+    // Ao abrir a tela, confere no MeMude Financeiro (só leitura) se alguma venda já foi recebida.
+    useEffect(() => {
+        let ativo = true;
+        void supabase.functions.invoke('financeiro-status', { body: {} }).then(({ data }) => {
+            if (ativo && (data as { marcadas_pagas?: number } | null)?.marcadas_pagas) {
+                queryClient.invalidateQueries({ queryKey: ['vendas'] });
+            }
+        });
+        return () => { ativo = false; };
+    }, [queryClient]);
+
+    const meses = useMemo(() => {
+        const atual = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Fortaleza' }).slice(0, 7);
+        return [...new Set([atual, ...vendas.map(v => v.data_venda?.slice(0, 7)).filter(Boolean)])].sort().reverse();
+    }, [vendas]);
+
+    const visiveis = useMemo(
+        () => filterMes === 'all' ? vendas : vendas.filter(v => v.data_venda?.startsWith(filterMes)),
+        [vendas, filterMes],
+    );
+
     const stats = useMemo(() => {
-        const total = vendas.length;
-        const pendentes = vendas.filter(v => v.status === 'pendente').length;
-        const receitaMemude = vendas
-            .filter(v => v.status === 'paga')
-            .reduce((acc, v) => acc + Number(v.valor_memude), 0);
-        const comissoesPagas = vendas
-            .filter(v => v.status === 'paga')
-            .reduce((acc, v) => acc + Number(v.valor_corretor), 0);
+        const total = visiveis.length;
+        const pendentes = visiveis.filter(v => v.status === 'pendente').length;
+        const pagas = visiveis.filter(v => v.status === 'paga');
+        // Bônus pagos entram mesmo que a comissão da venda ainda não tenha sido paga
+        const receitaMemude = pagas.reduce((acc, v) => acc + Number(v.valor_memude), 0)
+            + visiveis.reduce((acc, v) => acc + bonusPagos(v, 'valor_memude'), 0);
+        const comissoesPagas = pagas.reduce((acc, v) => acc + Number(v.valor_corretor), 0)
+            + visiveis.reduce((acc, v) => acc + bonusPagos(v, 'valor_corretor'), 0);
 
         return { total, pendentes, receitaMemude, comissoesPagas };
-    }, [vendas]);
+    }, [visiveis]);
 
     const handleOpenModal = (vendaId?: string) => {
         setSelectedVendaId(vendaId || null);
@@ -267,6 +305,17 @@ const Vendas = () => {
                             <SelectItem value="cancelada">Cancelada</SelectItem>
                         </SelectContent>
                     </Select>
+                    <Select value={filterMes} onValueChange={setFilterMes}>
+                        <SelectTrigger className="w-52" aria-label="Filtrar por mês da venda">
+                            <SelectValue placeholder="Mês da venda" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">Todos os meses</SelectItem>
+                            {meses.map(mes => (
+                                <SelectItem key={mes} value={mes}>{nomeMes(mes)}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                 </div>
 
                 {/* Table */}
@@ -276,10 +325,10 @@ const Vendas = () => {
                             <div className="flex items-center justify-center h-48">
                                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
                             </div>
-                        ) : vendas.length === 0 ? (
+                        ) : visiveis.length === 0 ? (
                             <div className="flex flex-col items-center justify-center h-48 text-muted-foreground">
                                 <AlertCircle className="h-8 w-8 mb-2" />
-                                <p>Nenhuma venda encontrada</p>
+                                <p>{filterMes === 'all' ? 'Nenhuma venda encontrada' : `Nenhuma venda em ${nomeMes(filterMes).toLowerCase()}`}</p>
                             </div>
                         ) : (
                             <Table>
@@ -292,13 +341,18 @@ const Vendas = () => {
                                         <TableHead className="text-right">Comissão Líquida</TableHead>
                                         <TableHead className="text-right">Valor Corretor</TableHead>
                                         <TableHead className="text-right">Valor MeMude</TableHead>
-                                        <TableHead>Data Pgto</TableHead>
+                                        <TableHead>Data da venda</TableHead>
+                                        <TableHead>Pagamento</TableHead>
                                         <TableHead>Status</TableHead>
                                         <TableHead className="w-16 text-right">Ações</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {vendas.map((venda) => (
+                                    {visiveis.map((venda) => {
+                                        const fin = venda.venda_financeiro_status;
+                                        const bonusTotal = (venda.venda_bonus ?? []).filter(b => b.status !== 'cancelada').reduce((t, b) => t + Number(b.valor), 0);
+                                        const recebidoEm = venda.status === 'paga' ? (fin?.ultimo_recebimento ?? venda.data_pagamento) : null;
+                                        return (
                                         <TableRow
                                             key={venda.id}
                                             className="cursor-pointer hover:bg-muted/50"
@@ -306,6 +360,9 @@ const Vendas = () => {
                                         >
                                             <TableCell className="font-medium">
                                                 {venda.leads?.nome || '—'}
+                                                {venda.historica && (
+                                                    <Badge variant="outline" className="ml-2 text-[10px] font-normal" title="Cadastrada a partir da planilha. Não é enviada ao MeMude Financeiro.">Histórica</Badge>
+                                                )}
                                             </TableCell>
                                             <TableCell>
                                                 <div>{venda.empreendimentos?.nome || '—'}</div>
@@ -319,7 +376,7 @@ const Vendas = () => {
                                                 {venda.is_venda_direta ? (
                                                     <Badge variant="outline" className="text-xs">Venda Direta</Badge>
                                                 ) : (
-                                                    venda.corretores?.profiles ? `${venda.corretores.profiles.first_name} ${venda.corretores.profiles.last_name}` : '—'
+                                                    venda.corretores?.profiles ? `${venda.corretores.profiles.first_name} ${venda.corretores.profiles.last_name}` : (venda.corretor_externo || '—')
                                                 )}
                                             </TableCell>
                                             <TableCell className="text-right font-mono">
@@ -327,6 +384,9 @@ const Vendas = () => {
                                             </TableCell>
                                             <TableCell className="text-right font-mono">
                                                 {formatCurrency(Number(venda.valor_comissao_liquida))}
+                                                {bonusTotal > 0 && (
+                                                    <div className="text-xs font-sans text-muted-foreground">+ bônus {formatCurrency(bonusTotal)}</div>
+                                                )}
                                             </TableCell>
                                             <TableCell className="text-right font-mono">
                                                 {formatCurrency(Number(venda.valor_corretor))}
@@ -334,15 +394,23 @@ const Vendas = () => {
                                             <TableCell className="text-right font-mono text-emerald-600 font-semibold">
                                                 {formatCurrency(Number(venda.valor_memude))}
                                             </TableCell>
-                                            <TableCell>
-                                                {venda.data_pagamento
-                                                    ? new Date(venda.data_pagamento + 'T12:00:00').toLocaleDateString('pt-BR')
-                                                    : '—'}
+                                            <TableCell className="whitespace-nowrap">{dataBR(venda.data_venda) ?? '—'}</TableCell>
+                                            <TableCell className="whitespace-nowrap">
+                                                {recebidoEm ? (
+                                                    <span className="text-emerald-700 dark:text-emerald-400">{dataBR(recebidoEm)}</span>
+                                                ) : venda.data_pagamento && venda.status !== 'cancelada' ? (
+                                                    <span className="text-muted-foreground">Prev. {dataBR(venda.data_pagamento)}</span>
+                                                ) : '—'}
                                             </TableCell>
                                             <TableCell>
                                                 <Badge variant={statusConfig[venda.status]?.variant || 'outline'}>
                                                     {statusConfig[venda.status]?.label || venda.status}
                                                 </Badge>
+                                                {venda.status !== 'paga' && venda.status !== 'cancelada' && fin && Number(fin.recebido) > 0 && (
+                                                    <div className="mt-1 text-xs text-muted-foreground" title="Conforme o MeMude Financeiro">
+                                                        Recebido {formatCurrency(Number(fin.recebido))} de {formatCurrency(Number(fin.total))}
+                                                    </div>
+                                                )}
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <Button
@@ -357,7 +425,8 @@ const Vendas = () => {
                                                 </Button>
                                             </TableCell>
                                         </TableRow>
-                                    ))}
+                                        );
+                                    })}
                                 </TableBody>
                             </Table>
                         )}

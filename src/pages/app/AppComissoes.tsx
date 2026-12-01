@@ -13,6 +13,8 @@ type Comissao = {
   valor_comissao_bruta: number | null; valor_imposto: number | null; valor_corretor: number | null;
   status: string; data_pagamento: string | null; observacoes: string | null; tem_comprovante: boolean; atualizado_em: string | null;
   percentual_corretor: number | null;
+  /** Bônus da construtora que têm parte deste corretor */
+  bonus: { descricao: string | null; valor: number | null; status: string; data_pagamento: string | null }[] | null;
 };
 type Filtro = 'todas' | 'analise' | 'receber' | 'recebidas' | 'canceladas';
 
@@ -51,8 +53,12 @@ function Linha({ rotulo, valor, destaque }: { rotulo: string; valor: string | nu
   );
 }
 
+const ROTULO_BONUS: Record<string, string> = { pendente: 'em análise', aprovada: 'a receber', paga: 'recebido', cancelada: 'cancelado' };
+
 function CartaoVenda({ c }: { c: Comissao }) {
   const [aberto, setAberto] = useState(false);
+  const bonus = (c.bonus ?? []).filter((b) => b.status !== 'cancelada');
+  const totalBonus = bonus.reduce((t, b) => t + Number(b.valor ?? 0), 0);
   const s = STATUS[c.status] ?? STATUS.pendente;
   const passo = ETAPAS.indexOf(c.status);
   return (
@@ -72,6 +78,7 @@ function CartaoVenda({ c }: { c: Comissao }) {
           <span className={cn('block text-[16px] font-extrabold tabular-nums', c.status === 'cancelada' && 'line-through opacity-60')}>
             {real(c.valor_corretor) ?? 'A definir'}
           </span>
+          {totalBonus > 0 && <span className="block text-[11px] font-bold text-mm-sucesso">+ bônus {real(totalBonus)}</span>}
         </span>
         <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition', aberto && 'rotate-180')} aria-hidden />
       </button>
@@ -95,6 +102,10 @@ function CartaoVenda({ c }: { c: Comissao }) {
             <Linha rotulo={`Comissão da venda${c.comissao_percentual != null ? ` (${pct(c.comissao_percentual)})` : ''}`} valor={real(c.valor_comissao_bruta)} />
             <Linha rotulo={`Impostos${c.imposto_percentual != null ? ` (${pct(c.imposto_percentual)})` : ''}`} valor={c.valor_imposto != null ? `– ${real(c.valor_imposto)}` : null} />
             <Linha rotulo={`Sua parte${c.percentual_corretor != null ? ` (${pct(c.percentual_corretor)} após impostos)` : ""}`} valor={real(c.valor_corretor)} destaque />
+            {bonus.map((b, i) => (
+              <Linha key={i} rotulo={`Bônus${b.descricao ? ` · ${b.descricao}` : ''} (${ROTULO_BONUS[b.status] ?? b.status}${b.status === 'paga' && b.data_pagamento ? ` em ${data(b.data_pagamento)}` : ''})`}
+                valor={real(b.valor)} destaque />
+            ))}
             <Linha rotulo="Pagamento" valor={c.status === 'paga' ? (data(c.data_pagamento) ? `Pago em ${data(c.data_pagamento)}` : 'Pago') : c.data_pagamento ? `Previsto para ${data(c.data_pagamento)}` : null} />
           </dl>
           {c.tem_comprovante && (
@@ -113,8 +124,10 @@ export default function AppComissoes() {
   const { data: lista = [], isLoading, isError, refetch } = useMinhasComissoes();
   const [filtro, setFiltro] = useState<Filtro>('todas');
 
-  const soma = (status: string) => lista.filter((c) => c.status === status && c.valor_corretor != null)
-    .reduce((t, c) => t + Number(c.valor_corretor), 0);
+  // Comissão e bônus somam cada um no seu próprio andamento (o bônus pode ser pago antes ou depois da comissão)
+  const soma = (status: string) => lista.reduce((t, c) =>
+    t + (c.status === status && c.valor_corretor != null ? Number(c.valor_corretor) : 0)
+      + (c.bonus ?? []).filter((b) => b.status === status).reduce((tb, b) => tb + Number(b.valor ?? 0), 0), 0);
   const semValor = lista.filter((c) => c.status !== 'cancelada' && c.valor_corretor == null).length;
   const visiveis = useMemo(() => lista.filter((c) => filtro === 'todas' || (STATUS[c.status] ?? STATUS.pendente).filtro === filtro), [lista, filtro]);
   const contagem = (f: Filtro) => lista.filter((c) => (STATUS[c.status] ?? STATUS.pendente).filtro === f).length;

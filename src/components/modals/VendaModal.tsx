@@ -46,6 +46,8 @@ import {
 } from '@/lib/comprovantes';
 import type { Database } from '@/integrations/supabase/types';
 import type { CrmLead } from '@/hooks/useCrmPipeline';
+import BonusVenda from '@/components/vendas/BonusVenda';
+import { bonusDoBanco, bonusParaBanco, validarBonus, type BonusBanco, type BonusForm } from '@/lib/vendas/bonus';
 
 type VendaStatus = NonNullable<Database['public']['Tables']['vendas']['Row']['status']>;
 
@@ -81,6 +83,7 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
     const [observacoes, setObservacoes] = useState('');
     const [torre, setTorre] = useState('');
     const [unidade, setUnidade] = useState('');
+    const [bonus, setBonus] = useState<BonusForm[]>([]);
     const [comprovantes, setComprovantes] = useState<string[]>([]);
     const [comprovanteUrls, setComprovanteUrls] = useState<Record<string, string>>({});
     const [isUploading, setIsUploading] = useState(false);
@@ -164,7 +167,7 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
             if (!vendaId) return null;
             const { data, error } = await supabase
                 .from('vendas')
-                .select('id, lead_id, corretor_id, empreendimento_id, data_venda, valor_imovel, comissao_percentual, imposto_percentual, percentual_corretor, is_venda_direta, status, observacoes, data_pagamento, comprovantes, torre, unidade')
+                .select('id, lead_id, corretor_id, empreendimento_id, data_venda, valor_imovel, comissao_percentual, imposto_percentual, percentual_corretor, is_venda_direta, status, observacoes, data_pagamento, comprovantes, torre, unidade, historica, corretor_externo')
                 .eq('id', vendaId)
                 .abortSignal(signal)
                 .single();
@@ -173,6 +176,26 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
         },
         enabled: !!vendaId,
     });
+
+    // Bônus já lançados na venda
+    const { data: bonusSalvos } = useQuery({
+        queryKey: ['venda-bonus', vendaId],
+        queryFn: async ({ signal }) => {
+            const { data, error } = await supabase
+                .from('venda_bonus')
+                .select('id, descricao, valor, imposto_percentual, percentual_corretor, status, data_pagamento')
+                .eq('venda_id', vendaId)
+                .order('created_at')
+                .abortSignal(signal);
+            if (error) throw error;
+            return (data ?? []) as BonusBanco[];
+        },
+        enabled: !!vendaId,
+    });
+
+    useEffect(() => {
+        if (bonusSalvos) setBonus(bonusSalvos.map(bonusDoBanco));
+    }, [bonusSalvos]);
 
     // Set defaults from settings
     useEffect(() => {
@@ -250,6 +273,7 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
             setObservacoes('');
             setTorre('');
             setUnidade('');
+            setBonus([]);
             setComprovantes([]);
             setComprovanteUrls({});
             originalComprovantesRef.current = [];
@@ -285,6 +309,27 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
         return { comissaoBruta, valorImposto, comissaoLiquida, valorCorretor, valorMemude, parte };
     }, [valorImovel, comissaoPercentual, impostoPercentual, percentualCorretor, vendaDireta]);
 
+    // Grava os bônus depois da venda: apaga os removidos, atualiza os que mudaram e cria os novos
+    const salvarBonus = async (idVenda: string | null) => {
+        if (!idVenda) return;
+        const manter = new Set(bonus.filter(b => b.id).map(b => b.id as string));
+        const removidos = (bonusSalvos ?? []).map(b => b.id).filter(id => !manter.has(id));
+        if (removidos.length) {
+            const { error } = await supabase.from('venda_bonus').delete().in('id', removidos);
+            if (error) throw error;
+        }
+        const existentes = bonus.filter(b => b.id).map(b => bonusParaBanco(b, idVenda));
+        const novos = bonus.filter(b => !b.id).map(b => bonusParaBanco(b, idVenda));
+        if (existentes.length) {
+            const { error } = await supabase.from('venda_bonus').upsert(existentes as never);
+            if (error) throw error;
+        }
+        if (novos.length) {
+            const { error } = await supabase.from('venda_bonus').insert(novos);
+            if (error) throw error;
+        }
+    };
+
     // Save mutation
     const saveMutation = useMutation({
         mutationFn: async () => {
@@ -307,11 +352,13 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
                 comprovantes,
             };
 
+            let idSalvo: string | null = vendaId;
             if (crmLead && !isEditing) {
-                const { error } = await supabase.rpc('complete_crm_sale', {
+                const { data, error } = await supabase.rpc('complete_crm_sale', {
                     p_crm_lead_id: crmLead.id, p_sale: payload,
                 });
                 if (error) throw error;
+                await salvarBonus(data);
                 return;
             }
             if (isEditing) {
@@ -321,11 +368,15 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
                     .eq('id', vendaId);
                 if (error) throw error;
             } else {
-                const { error } = await supabase
+                const { data, error } = await supabase
                     .from('vendas')
-                    .insert(payload);
+                    .insert(payload)
+                    .select('id')
+                    .single();
                 if (error) throw error;
+                idSalvo = data.id;
             }
+            await salvarBonus(idSalvo);
 
             // Sync lead owner for RLS visibility if not a direct sale and broker is selected
             if (!vendaDireta && corretorId && leadId) {
@@ -356,6 +407,7 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
             sessionUploadsRef.current.clear();
             queryClient.invalidateQueries({ queryKey: ['crm-leads'] });
             queryClient.invalidateQueries({ queryKey: ['venda-detail'] });
+            queryClient.invalidateQueries({ queryKey: ['venda-bonus'] });
             toast({
                 title: isEditing ? 'Venda atualizada' : 'Venda registrada',
                 description: isEditing ? 'Os dados da venda foram atualizados.' : 'A venda foi registrada com sucesso.',
@@ -472,6 +524,12 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
             return;
         }
 
+        const erroBonus = validarBonus(bonus);
+        if (erroBonus) {
+            toast({ title: 'Confira o bônus', description: erroBonus, variant: 'destructive' });
+            return;
+        }
+
         // Fora do padrão: pergunta antes de gravar (o corretor vê o valor no app)
         const parte = Number(percentualCorretor);
         if (!vendaDireta && (percentualCorretor.trim() === '' || !Number.isFinite(parte) || parte < 0 || parte > 100)) {
@@ -507,6 +565,12 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
                 </DialogHeader>
 
                 {crmLead && !isEditing && <p className="text-sm text-muted-foreground">Ao salvar, a venda será registrada e o cartão irá para a coluna de vendas concluídas. O status abaixo se refere ao pagamento da comissão.</p>}
+                {vendaData?.historica && (
+                    <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                        <strong>Venda histórica</strong> (cadastrada a partir da planilha). Ela não é enviada ao MeMude Financeiro, porque os recebimentos já estão lançados lá.
+                        {vendaData.corretor_externo && <> Corretor: <strong>{vendaData.corretor_externo}</strong> (sem cadastro no sistema).</>}
+                    </p>
+                )}
                 <form onSubmit={handleSubmit} className="space-y-6">
                     {/* Lead & Empreendimento */}
                     <div className="grid grid-cols-2 gap-4">
@@ -701,6 +765,14 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
                             </div>
                         </div>
                     )}
+
+                    <BonusVenda
+                        lista={bonus}
+                        onChange={setBonus}
+                        impostoPadrao={impostoPercentual}
+                        parteCorretorPadrao={vendaDireta ? '0' : String(calculations.parte)}
+                        semCorretor={vendaDireta}
+                    />
 
                     <Separator />
 

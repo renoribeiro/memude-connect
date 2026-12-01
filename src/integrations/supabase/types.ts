@@ -5205,16 +5205,113 @@ export type Database = {
         }
         Relationships: []
       }
+      venda_bonus: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          data_pagamento: string | null
+          descricao: string | null
+          id: string
+          imposto_percentual: number
+          percentual_corretor: number
+          status: Database["public"]["Enums"]["venda_status"]
+          updated_at: string
+          valor: number
+          valor_corretor: number | null
+          valor_imposto: number | null
+          valor_liquido: number | null
+          valor_memude: number | null
+          venda_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          data_pagamento?: string | null
+          descricao?: string | null
+          id?: string
+          imposto_percentual?: number
+          percentual_corretor?: number
+          status?: Database["public"]["Enums"]["venda_status"]
+          updated_at?: string
+          valor: number
+          venda_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          data_pagamento?: string | null
+          descricao?: string | null
+          id?: string
+          imposto_percentual?: number
+          percentual_corretor?: number
+          status?: Database["public"]["Enums"]["venda_status"]
+          updated_at?: string
+          valor?: number
+          venda_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venda_bonus_venda_id_fkey"
+            columns: ["venda_id"]
+            isOneToOne: false
+            referencedRelation: "vendas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      venda_financeiro_status: {
+        Row: {
+          atualizado_em: string
+          marcada_paga_em: string | null
+          recebido: number
+          titulos: number
+          titulos_recebidos: number
+          total: number
+          ultimo_recebimento: string | null
+          venda_id: string
+        }
+        Insert: {
+          atualizado_em?: string
+          marcada_paga_em?: string | null
+          recebido?: number
+          titulos?: number
+          titulos_recebidos?: number
+          total?: number
+          ultimo_recebimento?: string | null
+          venda_id: string
+        }
+        Update: {
+          atualizado_em?: string
+          marcada_paga_em?: string | null
+          recebido?: number
+          titulos?: number
+          titulos_recebidos?: number
+          total?: number
+          ultimo_recebimento?: string | null
+          venda_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venda_financeiro_status_venda_id_fkey"
+            columns: ["venda_id"]
+            isOneToOne: true
+            referencedRelation: "vendas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vendas: {
         Row: {
           comissao_percentual: number
           comprovantes: string[] | null
+          corretor_externo: string | null
           corretor_id: string | null
           created_at: string | null
           created_by: string | null
           data_pagamento: string | null
           data_venda: string
           empreendimento_id: string
+          historica: boolean
           id: string
           imposto_percentual: number
           is_venda_direta: boolean
@@ -5236,12 +5333,14 @@ export type Database = {
         Insert: {
           comissao_percentual?: number
           comprovantes?: string[] | null
+          corretor_externo?: string | null
           corretor_id?: string | null
           created_at?: string | null
           created_by?: string | null
           data_pagamento?: string | null
           data_venda?: string
           empreendimento_id: string
+          historica?: boolean
           id?: string
           imposto_percentual: number
           is_venda_direta?: boolean
@@ -5263,12 +5362,14 @@ export type Database = {
         Update: {
           comissao_percentual?: number
           comprovantes?: string[] | null
+          corretor_externo?: string | null
           corretor_id?: string | null
           created_at?: string | null
           created_by?: string | null
           data_pagamento?: string | null
           data_venda?: string
           empreendimento_id?: string
+          historica?: boolean
           id?: string
           imposto_percentual?: number
           is_venda_direta?: boolean
@@ -6986,6 +7087,7 @@ export type Database = {
         Args: never
         Returns: {
           atualizado_em: string
+          bonus: Json
           cliente: string
           comissao_percentual: number
           data_pagamento: string

@@ -91,6 +91,7 @@ const CorretorDashboard = () => {
           empreendimentos (nome, endereco)
         `)
         .eq('corretor_id', corretor.id)
+        .is('deleted_at', null)
         .order('data_visita', { ascending: true });
 
       // Get upcoming visitas

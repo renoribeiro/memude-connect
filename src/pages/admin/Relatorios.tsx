@@ -184,6 +184,7 @@ export default function Relatorios() {
       const { data, error } = await supabase
         .from('visitas')
         .select('data_visita, status, avaliacao_lead')
+        .is('deleted_at', null)
         .order('data_visita', { ascending: false });
 
       if (error) throw error;

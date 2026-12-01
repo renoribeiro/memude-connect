@@ -73,6 +73,7 @@ export function VisitaModal({ isOpen, onClose, visitaId, leadId, corretorId, isC
         .from('visitas')
         .select('id, status, data_visita, horario_visita')
         .eq('lead_id', selectedLeadId)
+        .is('deleted_at', null)
         .in('status', ['agendada', 'confirmada']);
 
       if (error) throw error;

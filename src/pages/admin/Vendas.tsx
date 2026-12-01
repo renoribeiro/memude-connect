@@ -43,6 +43,7 @@ import {
     AlertCircle,
     Loader2,
     Trash2,
+    ArrowDownUp,
 } from 'lucide-react';
 import VendaModal from '@/components/modals/VendaModal';
 import { formatCurrency } from '@/utils/formatters';
@@ -100,6 +101,8 @@ const Vendas = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [filterStatus, setFilterStatus] = useState<string>('all');
     const [filterMes, setFilterMes] = useState<string>('all');
+    // Padrão: a venda mais antiga em cima, seguindo até a mais recente
+    const [maisRecentesPrimeiro, setMaisRecentesPrimeiro] = useState(false);
     const [modalOpen, setModalOpen] = useState(false);
     const [selectedVendaId, setSelectedVendaId] = useState<string | null>(null);
     const [vendaToDelete, setVendaToDelete] = useState<Venda | null>(null);
@@ -157,9 +160,13 @@ const Vendas = () => {
         return [...new Set([atual, ...vendas.map(v => v.data_venda?.slice(0, 7)).filter(Boolean)])].sort().reverse();
     }, [vendas]);
 
-    const visiveis = useMemo(
-        () => filterMes === 'all' ? vendas : vendas.filter(v => v.data_venda?.startsWith(filterMes)),
-        [vendas, filterMes],
+    const visiveis = useMemo(() => {
+        const doMes = filterMes === 'all' ? vendas : vendas.filter(v => v.data_venda?.startsWith(filterMes));
+        // Data da venda; no mesmo dia, a lançada primeiro vem antes
+        const chave = (v: Venda) => `${v.data_venda ?? ''}|${v.created_at ?? ''}`;
+        return [...doMes].sort((a, b) => (maisRecentesPrimeiro ? -1 : 1) * chave(a).localeCompare(chave(b)));
+    },
+        [vendas, filterMes, maisRecentesPrimeiro],
     );
 
     const stats = useMemo(() => {
@@ -316,6 +323,15 @@ const Vendas = () => {
                             ))}
                         </SelectContent>
                     </Select>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setMaisRecentesPrimeiro(v => !v)}
+                        aria-label={maisRecentesPrimeiro ? 'Mostrar a venda mais antiga em cima' : 'Mostrar a venda mais recente em cima'}
+                    >
+                        <ArrowDownUp className="mr-2 h-4 w-4" />
+                        {maisRecentesPrimeiro ? 'Mais recentes primeiro' : 'Mais antigas primeiro'}
+                    </Button>
                 </div>
 
                 {/* Table */}

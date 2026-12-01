@@ -66,6 +66,8 @@ interface Venda {
     data_venda: string;
     data_pagamento: string | null;
     observacoes: string | null;
+    torre: string | null;
+    unidade: string | null;
     created_at: string;
     leads: { nome: string; telefone: string } | null;
     empreendimentos: { nome: string } | null;
@@ -305,7 +307,14 @@ const Vendas = () => {
                                             <TableCell className="font-medium">
                                                 {venda.leads?.nome || '—'}
                                             </TableCell>
-                                            <TableCell>{venda.empreendimentos?.nome || '—'}</TableCell>
+                                            <TableCell>
+                                                <div>{venda.empreendimentos?.nome || '—'}</div>
+                                                {(venda.torre || venda.unidade) && (
+                                                    <div className="text-xs text-muted-foreground">
+                                                        {[venda.torre, venda.unidade].filter(Boolean).join(' · ')}
+                                                    </div>
+                                                )}
+                                            </TableCell>
                                             <TableCell>
                                                 {venda.is_venda_direta ? (
                                                     <Badge variant="outline" className="text-xs">Venda Direta</Badge>

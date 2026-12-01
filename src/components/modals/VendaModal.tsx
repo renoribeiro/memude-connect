@@ -79,6 +79,8 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
     const [dataVenda, setDataVenda] = useState<Date>(new Date());
     const [dataPagamento, setDataPagamento] = useState<Date | undefined>();
     const [observacoes, setObservacoes] = useState('');
+    const [torre, setTorre] = useState('');
+    const [unidade, setUnidade] = useState('');
     const [comprovantes, setComprovantes] = useState<string[]>([]);
     const [comprovanteUrls, setComprovanteUrls] = useState<Record<string, string>>({});
     const [isUploading, setIsUploading] = useState(false);
@@ -162,7 +164,7 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
             if (!vendaId) return null;
             const { data, error } = await supabase
                 .from('vendas')
-                .select('id, lead_id, corretor_id, empreendimento_id, data_venda, valor_imovel, comissao_percentual, imposto_percentual, percentual_corretor, is_venda_direta, status, observacoes, data_pagamento, comprovantes')
+                .select('id, lead_id, corretor_id, empreendimento_id, data_venda, valor_imovel, comissao_percentual, imposto_percentual, percentual_corretor, is_venda_direta, status, observacoes, data_pagamento, comprovantes, torre, unidade')
                 .eq('id', vendaId)
                 .abortSignal(signal)
                 .single();
@@ -197,6 +199,8 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
             setDataVenda(vendaData.data_venda ? new Date(vendaData.data_venda + 'T12:00:00') : new Date());
             setDataPagamento(vendaData.data_pagamento ? new Date(vendaData.data_pagamento + 'T12:00:00') : undefined);
             setObservacoes(vendaData.observacoes || '');
+            setTorre(vendaData.torre || '');
+            setUnidade(vendaData.unidade || '');
             const originalComprovantes = (vendaData.comprovantes || [])
                 .map(normalizeComprovantePath)
                 .filter((path): path is string => Boolean(path));
@@ -244,6 +248,8 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
             setDataVenda(new Date());
             setDataPagamento(undefined);
             setObservacoes('');
+            setTorre('');
+            setUnidade('');
             setComprovantes([]);
             setComprovanteUrls({});
             originalComprovantesRef.current = [];
@@ -295,6 +301,8 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
                 data_venda: format(dataVenda, 'yyyy-MM-dd'),
                 data_pagamento: dataPagamento ? format(dataPagamento, 'yyyy-MM-dd') : null,
                 observacoes: observacoes || null,
+                torre: torre.trim() || null,
+                unidade: unidade.trim() || null,
                 created_by: profile?.id,
                 comprovantes,
             };
@@ -534,6 +542,30 @@ const VendaModal = ({ isOpen, onClose, vendaId, crmLead }: VendaModalProps) => {
                                     ))}
                                 </SelectContent>
                             </Select>
+                        </div>
+                    </div>
+
+                    {/* Torre & Unidade */}
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="torre">Torre / Bloco</Label>
+                            <Input
+                                id="torre"
+                                placeholder="Ex.: Torre 2"
+                                maxLength={40}
+                                value={torre}
+                                onChange={(e) => setTorre(e.target.value)}
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="unidade">Unidade</Label>
+                            <Input
+                                id="unidade"
+                                placeholder="Ex.: Apto 1707"
+                                maxLength={40}
+                                value={unidade}
+                                onChange={(e) => setUnidade(e.target.value)}
+                            />
                         </div>
                     </div>
 

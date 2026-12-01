@@ -3,9 +3,9 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4'
 const PAGE_SIZE = 500
 const selects = {
   corretores: 'id,profile_id,creci,cpf,status,whatsapp,email,telefone,observacoes,deleted_at,updated_at,profiles(first_name,last_name)',
-  empreendimentos: 'id,nome,endereco,descricao,ativo,tipo_imovel,updated_at',
+  empreendimentos: 'id,nome,endereco,descricao,ativo,tipo_imovel,updated_at,construtoras(nome)',
   leads: 'id,nome,telefone,email,empreendimento_id,corretor_designado_id,observacoes,origem,status,deleted_at,updated_at',
-  vendas: 'id,lead_id,empreendimento_id,corretor_id,valor_imovel,comissao_percentual,imposto_percentual,valor_comissao_bruta,valor_imposto,valor_comissao_liquida,valor_corretor,valor_memude,is_venda_direta,status,data_venda,data_pagamento,observacoes,comprovantes,updated_at',
+  vendas: 'id,lead_id,empreendimento_id,corretor_id,valor_imovel,comissao_percentual,imposto_percentual,valor_comissao_bruta,valor_imposto,valor_comissao_liquida,valor_corretor,valor_memude,is_venda_direta,status,data_venda,data_pagamento,observacoes,torre,unidade,comprovantes,updated_at',
 } as const
 
 type Resource = keyof typeof selects

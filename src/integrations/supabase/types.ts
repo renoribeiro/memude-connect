@@ -5223,6 +5223,8 @@ export type Database = {
           observacoes: string | null
           percentual_corretor: number
           status: Database["public"]["Enums"]["venda_status"]
+          torre: string | null
+          unidade: string | null
           updated_at: string | null
           valor_comissao_bruta: number | null
           valor_comissao_liquida: number | null
@@ -5248,6 +5250,8 @@ export type Database = {
           observacoes?: string | null
           percentual_corretor?: number
           status?: Database["public"]["Enums"]["venda_status"]
+          torre?: string | null
+          unidade?: string | null
           updated_at?: string | null
           valor_comissao_bruta?: number | null
           valor_comissao_liquida?: number | null
@@ -5273,6 +5277,8 @@ export type Database = {
           observacoes?: string | null
           percentual_corretor?: number
           status?: Database["public"]["Enums"]["venda_status"]
+          torre?: string | null
+          unidade?: string | null
           updated_at?: string | null
           valor_comissao_bruta?: number | null
           valor_comissao_liquida?: number | null

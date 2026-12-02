@@ -5,6 +5,7 @@ import { useIniciarConversa } from '@/hooks/conversas/dados';
 import { useConvites } from '@/hooks/conversas/useConvites';
 import { useConversaDoLead, type MinhaVisita } from '@/hooks/conversas/app';
 import { diaCurto, diaRotulo, hojeISO } from '@/lib/conversas/agenda';
+import { BotaoSala } from './BotaoSala';
 
 const nomeLead = (v: MinhaVisita) => (v.leads as { nome?: string } | null)?.nome ?? 'Cliente';
 
@@ -28,7 +29,8 @@ export function ListaVisitas({ visitas, porDia }: { visitas: MinhaVisita[]; porD
     };
     const iniciando = iniciar.isPending && iniciar.variables?.lead === v.lead_id;
     return (
-      <button key={v.id} type="button" disabled={(pendente && !convite) || !v.lead_id || iniciar.isPending} onClick={abrir}
+      <div key={v.id} className="space-y-1.5">
+      <button type="button" disabled={(pendente && !convite) || !v.lead_id || iniciar.isPending} onClick={abrir}
         aria-label={pendente ? `Responder convite de ${nome}` : conv ? `Abrir conversa com ${nome}` : `Iniciar conversa com ${nome}`}
         className="flex w-full items-center gap-3 rounded-2xl border border-mm-borda-suave bg-card p-3 text-left transition enabled:active:scale-[0.99] disabled:opacity-70">
         <span className="flex w-14 shrink-0 flex-col items-center rounded-xl bg-mm-lilas py-2 text-primary">
@@ -48,6 +50,8 @@ export function ListaVisitas({ visitas, porDia }: { visitas: MinhaVisita[]; porD
             : iniciando ? <Loader2 className="h-5 w-5 shrink-0 animate-spin text-primary" />
               : <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-mm-acao"><MessageSquarePlus className="h-4 w-4" aria-hidden /> Conversar</span>}
       </button>
+      {v.online && !pendente && <BotaoSala visitaId={v.id} data={v.data_visita} hora={String(v.horario_visita)} />}
+      </div>
     );
   };
 

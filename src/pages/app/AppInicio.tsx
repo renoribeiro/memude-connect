@@ -20,6 +20,7 @@ import { ComoFoiVisita } from '@/components/app/ComoFoiVisita';
 import { diaRotulo, hojeISO, horaDe, isoDoInstante, periodoDoDia, plural } from '@/lib/conversas/agenda';
 import { minutosEsperando, nivelEspera, nomeDaConversa } from '@/lib/conversas/formato';
 import type { ConversaItem } from '@/lib/conversas/tipos';
+import { BotaoSala } from '@/components/app/BotaoSala';
 
 const UM_DIA = 86_400_000;
 const nomeLead = (v: MinhaVisita) => (v.leads as { nome?: string } | null)?.nome ?? 'Cliente';
@@ -220,9 +221,13 @@ export default function AppInicio({ conversas, carregando, erro, tentar }: {
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2 px-4 pb-4">
-                  <Button variant="outline" asChild className="h-11">
-                    <a href={mapa(proxima)} target="_blank" rel="noreferrer noopener"><Navigation className="h-4 w-4" /> Como chegar</a>
-                  </Button>
+                  {proxima.online ? (
+                    <BotaoSala visitaId={proxima.id} data={proxima.data_visita} hora={String(proxima.horario_visita)} className="h-11 rounded-md text-xs" />
+                  ) : (
+                    <Button variant="outline" asChild className="h-11">
+                      <a href={mapa(proxima)} target="_blank" rel="noreferrer noopener"><Navigation className="h-4 w-4" /> Como chegar</a>
+                    </Button>
+                  )}
                   <Button variant="acao" className="h-11" disabled={iniciar.isPending} onClick={() => abrirConversa(proxima.lead_id)}>
                     {iniciar.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <MessageCircle className="h-4 w-4" />} Conversar
                   </Button>

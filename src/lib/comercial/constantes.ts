@@ -62,6 +62,12 @@ export const ROTULO_TAREFA: Record<string, string> = {
 
 export const TIPOS_LOCAL = ['Stand de vendas', 'Decorado', 'Plantão no empreendimento', 'Escritório da construtora'] as const;
 
+/** Visita por videochamada na Sala MeMude. O banco marca visitas.online pela mesma regra. */
+export const LOCAL_ONLINE = 'Online (videochamada)';
+export const ENDERECO_ONLINE = 'Sala online MeMude (link enviado ao cliente)';
+export const BAIRRO_ONLINE = 'Online';
+export const ehLocalOnline = (texto: string | null | undefined) => /(online|videochamada|v[ií]deo ?chamada)/i.test(texto ?? '');
+
 export const MOTIVOS_CANCELAMENTO = [
   'Cliente desmarcou',
   'Cliente desistiu da compra',

@@ -169,6 +169,14 @@ verify_jwt = false
 [functions.financeiro-status]
 verify_jwt = false
 
+# Sala MeMude: página pública da videochamada (o código pessoal do link é a autorização)
+[functions.sala-visita]
+verify_jwt = false
+
+# Sala MeMude: presença lida na Daily (pg_cron com segredo interno)
+[functions.sala-presenca]
+verify_jwt = false
+
 # Modelos de e-mail do login com a identidade MeMude (no projeto em produção, colar em Authentication > Emails)
 [auth.email.template.invite]
 subject = "Seu acesso ao MeMude Connect está pronto"

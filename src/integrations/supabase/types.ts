@@ -6380,6 +6380,7 @@ export type Database = {
           meeting_neighborhood: string | null
           motivo_cancelamento: string | null
           no_show_em: string | null
+          online: boolean
           planilha_extra: Json | null
           proximo_passo: string | null
           resultado_cliente: string | null
@@ -6418,6 +6419,7 @@ export type Database = {
           meeting_neighborhood?: string | null
           motivo_cancelamento?: string | null
           no_show_em?: string | null
+          online?: boolean
           planilha_extra?: Json | null
           proximo_passo?: string | null
           resultado_cliente?: string | null
@@ -6456,6 +6458,7 @@ export type Database = {
           meeting_neighborhood?: string | null
           motivo_cancelamento?: string | null
           no_show_em?: string | null
+          online?: boolean
           planilha_extra?: Json | null
           proximo_passo?: string | null
           resultado_cliente?: string | null
@@ -7852,6 +7855,7 @@ export type Database = {
         }
         Returns: Json
       }
+      visita_sala_links: { Args: { p_visita: string }; Returns: Json }
       visita_registrar_resultado: {
         Args: {
           p_observacao?: string

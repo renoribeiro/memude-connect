@@ -22,6 +22,7 @@ import { VisitDistributionSettings } from "@/components/automation/VisitDistribu
 import { WebhookMonitor } from "@/components/automation/WebhookMonitor";
 import { EvolutionInstances } from "@/components/configuracoes/EvolutionInstances";
 import { VisitLifecycleSettings } from '@/components/configuracoes/VisitLifecycleSettings';
+import { ChaveDaily } from '@/components/configuracoes/ChaveDaily';
 import webhookConfigGuide from "@/assets/webhook-config-guide.png";
 
 interface SystemSetting {
@@ -881,6 +882,7 @@ export default function Configuracoes() {
           </TabsContent>
 
           <TabsContent value="integracao" className="space-y-6">
+            <ChaveDaily />
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">

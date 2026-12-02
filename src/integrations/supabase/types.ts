@@ -6878,6 +6878,7 @@ export type Database = {
           webhook_logs_deleted: number
         }[]
       }
+      chave_daily_status: { Args: never; Returns: Json }
       cleanup_old_whatsapp_verification: { Args: never; Returns: undefined }
       compact_operational_tables_if_needed: {
         Args: never
@@ -7223,6 +7224,7 @@ export type Database = {
         Returns: undefined
       }
       fonte_from_origem: { Args: { p_origem: string }; Returns: string }
+      get_daily_api_key: { Args: never; Returns: string }
       get_ab_test_results: {
         Args: { p_experiment_id: string }
         Returns: {
@@ -7532,6 +7534,7 @@ export type Database = {
         Returns: string
       }
       restore_visita: { Args: { visita_id: string }; Returns: undefined }
+      salvar_chave_daily: { Args: { p_chave: string }; Returns: undefined }
       save_crm_pipeline_configuration: {
         Args: {
           p_auto_add_visits: boolean

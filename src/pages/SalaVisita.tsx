@@ -11,7 +11,7 @@ type Info = {
   papel: 'cliente' | 'corretor'; situacao: Situacao; inicio: string; abre_em: string;
   cliente: string; corretor: string; empreendimento: string | null; imagem: string | null;
 };
-type Entrada = Info & { url: string; convite: string };
+type Entrada = Info & { url: string; convite: string; gravar?: boolean };
 
 const FUSO = 'America/Fortaleza';
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' });
@@ -26,8 +26,8 @@ const TEMA = {
   },
 };
 
-async function chamar<T>(token: string, acao: 'info' | 'entrar'): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('sala-visita', { body: { token, acao } });
+async function chamar<T>(token: string, acao: 'info' | 'entrar' | 'gravar', extra: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('sala-visita', { body: { token, acao, ...extra } });
   if (error) {
     const corpo = await (error as { context?: Response }).context?.json?.().catch(() => null);
     throw new Error(corpo?.erro ?? 'Não foi possível abrir a sala agora. Tente de novo em instantes.');
@@ -43,6 +43,8 @@ export default function SalaVisita() {
   const [entrando, setEntrando] = useState(false);
   const [naChamada, setNaChamada] = useState(false);
   const [saiu, setSaiu] = useState(false);
+  // Aceite da gravação (só o cliente vê). Sem aceite a chamada acontece normalmente e nada é gravado.
+  const [aceite, setAceite] = useState(false);
   const area = useRef<HTMLDivElement>(null);
   const chamada = useRef<DailyCall | null>(null);
 
@@ -70,7 +72,7 @@ export default function SalaVisita() {
     setEntrando(true);
     setErro(null);
     try {
-      const e = await chamar<Entrada>(token, 'entrar');
+      const e = await chamar<Entrada>(token, 'entrar', { aceite });
       const { default: Daily } = await import('@daily-co/daily-js');
       // O espaço da chamada já existe na página (escondido); sem ele a Daily abriria uma janelinha flutuante
       if (!area.current) throw new Error('Não foi possível preparar a sala. Recarregue a página e tente de novo.');
@@ -82,6 +84,8 @@ export default function SalaVisita() {
         theme: TEMA,
       });
       chamada.current = frame;
+      // Com o aceite do cliente, a gravação do áudio e a transcrição começam assim que ele entra
+      if (e.gravar) frame.on('joined-meeting', () => { void chamar(token, 'gravar').catch(() => null); });
       frame.on('left-meeting', () => {
         void frame.destroy();
         chamada.current = null;
@@ -155,6 +159,18 @@ export default function SalaVisita() {
 
               {info.situacao === 'aberta' && (
                 <>
+                  {!corretor && (
+                    <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl border p-3 text-sm">
+                      <input type="checkbox" checked={aceite} onChange={(ev) => setAceite(ev.target.checked)}
+                        className="mt-0.5 h-5 w-5 shrink-0 accent-[#E92662]" />
+                      <span>
+                        Concordo que o <strong>áudio</strong> desta chamada seja gravado e transcrito para registro do meu atendimento.
+                        O vídeo não é gravado e o áudio é apagado em até 90 dias.{' '}
+                        <a href="https://www.memude.com.br/politica-de-privacidade/" target="_blank" rel="noreferrer noopener" className="font-semibold text-primary underline">Saiba mais</a>
+                        <span className="mt-1 block text-xs text-muted-foreground">Opcional: sem marcar, a visita acontece normalmente e nada é gravado.</span>
+                      </span>
+                    </label>
+                  )}
                   <button type="button" onClick={entrar} disabled={entrando}
                     className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#E92662] px-5 py-4 text-lg font-extrabold text-white shadow-lg disabled:opacity-70">
                     {entrando ? <Loader2 className="h-5 w-5 animate-spin" /> : <Video className="h-5 w-5" aria-hidden />} Entrar na sala

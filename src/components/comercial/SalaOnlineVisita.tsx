@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Copy, Video } from 'lucide-react';
+import { Copy, Headphones, Loader2, Sparkles, Video } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -7,11 +8,16 @@ import { supabase } from '@/integrations/supabase/client';
 
 /** Hora no fuso de Fortaleza (as visitas são marcadas nesse fuso). */
 const horaDe = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { timeZone: 'America/Fortaleza', hour: '2-digit', minute: '2-digit' });
+const dataDe = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Fortaleza' });
 
 type Links = {
   cliente?: string; corretor?: string;
   cliente_entrou_em?: string | null; corretor_entrou_em?: string | null;
   duracao_minutos?: number | null; resultado_automatico?: 'no_show' | 'ninguem_entrou' | 'compareceu' | null;
+};
+type Conteudo = {
+  aceite_gravacao_em?: string | null; processamento?: 'aguardando' | 'pronto' | 'sem_gravacao' | 'erro' | null;
+  resumo?: string | null; transcricao?: string | null; tem_audio?: boolean; audio_apaga_em?: string | null;
 };
 
 const RESULTADO: Record<string, string> = {
@@ -20,8 +26,9 @@ const RESULTADO: Record<string, string> = {
   ninguem_entrou: 'Ninguém entrou na sala.',
 };
 
-/** Sala MeMude da visita online: links pessoais (cliente e corretor) e presença lida da videochamada. */
+/** Sala MeMude da visita online: links pessoais, presença, e (com aceite do cliente) resumo da IA, transcrição e áudio. */
 export function SalaOnlineVisita({ visitaId }: { visitaId: string }) {
+  const [abrindoAudio, setAbrindoAudio] = useState(false);
   const { data, isLoading, isError } = useQuery({
     queryKey: ['visita-sala', visitaId],
     refetchInterval: 60_000,
@@ -29,6 +36,15 @@ export function SalaOnlineVisita({ visitaId }: { visitaId: string }) {
       const { data: r, error } = await supabase.rpc('visita_sala_links', { p_visita: visitaId });
       if (error) throw error;
       return r as Links;
+    },
+  });
+  const { data: conteudo } = useQuery({
+    queryKey: ['visita-sala-conteudo', visitaId],
+    refetchInterval: (q) => ((q.state.data as Conteudo | undefined)?.processamento === 'aguardando' ? 60_000 : false),
+    queryFn: async () => {
+      const { data: r, error } = await supabase.rpc('visita_sala_conteudo', { p_visita: visitaId });
+      if (error) throw error;
+      return r as Conteudo;
     },
   });
 
@@ -40,6 +56,19 @@ export function SalaOnlineVisita({ visitaId }: { visitaId: string }) {
     } catch {
       toast.error('Não foi possível copiar. Selecione o link e copie manualmente.');
     }
+  };
+
+  const ouvir = async () => {
+    setAbrindoAudio(true);
+    const { data: r, error } = await supabase.functions.invoke('sala-gravacao', { body: { visita_id: visitaId } });
+    setAbrindoAudio(false);
+    const link = (r as { link?: string } | null)?.link;
+    if (error || !link) {
+      const corpo = await (error as { context?: Response } | null)?.context?.json?.().catch(() => null);
+      toast.error(corpo?.erro ?? 'Não foi possível abrir a gravação.');
+      return;
+    }
+    window.open(link, '_blank', 'noopener');
   };
 
   return (
@@ -63,6 +92,39 @@ export function SalaOnlineVisita({ visitaId }: { visitaId: string }) {
             </ul>
           )}
         </>
+      )}
+
+      {conteudo && (conteudo.aceite_gravacao_em || conteudo.processamento) && (
+        <div className="mt-4 space-y-3 border-t border-primary/20 pt-3">
+          <p className="text-xs text-muted-foreground">
+            {conteudo.aceite_gravacao_em
+              ? <>O cliente aceitou a gravação do áudio em {dataDe(conteudo.aceite_gravacao_em)} às {horaDe(conteudo.aceite_gravacao_em)}.</>
+              : 'O cliente não aceitou a gravação: nada foi gravado.'}
+          </p>
+          {conteudo.processamento === 'aguardando' && (
+            <p className="flex items-center gap-2 text-sm"><Loader2 className="h-4 w-4 animate-spin text-primary" /> Preparando o resumo da chamada…</p>
+          )}
+          {conteudo.processamento === 'erro' && <p className="text-sm text-destructive">Não foi possível preparar o resumo desta chamada.</p>}
+          {conteudo.resumo && (
+            <div className="rounded-lg bg-card p-3">
+              <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary"><Sparkles className="h-3.5 w-3.5" aria-hidden /> Resumo da IA</p>
+              <p className="whitespace-pre-line text-sm">{conteudo.resumo}</p>
+            </div>
+          )}
+          {conteudo.transcricao && (
+            <details className="rounded-lg bg-card p-3 text-sm">
+              <summary className="cursor-pointer font-medium">Ver transcrição completa</summary>
+              <p className="mt-2 max-h-80 overflow-y-auto whitespace-pre-line text-muted-foreground">{conteudo.transcricao}</p>
+              <p className="mt-2 text-xs text-muted-foreground">Transcrição automática: pode ter erros de palavras.</p>
+            </details>
+          )}
+          {conteudo.tem_audio && (
+            <Button size="sm" variant="outline" disabled={abrindoAudio} onClick={ouvir}>
+              {abrindoAudio ? <Loader2 className="animate-spin" /> : <Headphones />} Ouvir gravação
+              {conteudo.audio_apaga_em && <span className="text-xs text-muted-foreground">(apagada em {dataDe(conteudo.audio_apaga_em)})</span>}
+            </Button>
+          )}
+        </div>
       )}
     </section>
   );

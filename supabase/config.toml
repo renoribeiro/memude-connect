@@ -177,6 +177,10 @@ verify_jwt = false
 [functions.sala-presenca]
 verify_jwt = false
 
+# Sala MeMude: link temporário para ouvir a gravação (equipe comercial, autenticação própria)
+[functions.sala-gravacao]
+verify_jwt = false
+
 # Modelos de e-mail do login com a identidade MeMude (no projeto em produção, colar em Authentication > Emails)
 [auth.email.template.invite]
 subject = "Seu acesso ao MeMude Connect está pronto"

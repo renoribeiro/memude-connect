@@ -7855,6 +7855,7 @@ export type Database = {
         }
         Returns: Json
       }
+      visita_sala_conteudo: { Args: { p_visita: string }; Returns: Json }
       visita_sala_links: { Args: { p_visita: string }; Returns: Json }
       visita_registrar_resultado: {
         Args: {

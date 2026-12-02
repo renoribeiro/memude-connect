@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarCheck, ExternalLink, Loader2, MessageCircle, Smartphone, Sparkles } from 'lucide-react';
+import { CalendarCheck, ExternalLink, Loader2, MessageCircle, Smartphone, Sparkles, Video } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -8,7 +8,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { useAcaoVisita, useEmpreendimentos, useConfigComercial } from '@/hooks/comercial/dados';
-import { TIPOS_LOCAL } from '@/lib/comercial/constantes';
+import { BAIRRO_ONLINE, ENDERECO_ONLINE, LOCAL_ONLINE, TIPOS_LOCAL, ehLocalOnline } from '@/lib/comercial/constantes';
 import { hojeISO, inicioVisita } from '@/lib/comercial/datas';
 import { linkEmpreendimento } from '@/lib/comercial/mensagens';
 import { ComboboxBusca } from './ui';
@@ -62,13 +62,14 @@ export function AgendarVisitaDialog({ aberto, onOpenChange, lead, onAgendada }: 
     setCorretor(null);
   }, [emp?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const online = ehLocalOnline(local);
   const noPassado = data && hora ? inicioVisita(data, hora).getTime() < Date.now() : false;
   const erros = {
     quando: !data || !hora ? 'Informe data e horário' : noPassado ? 'Escolha um horário no futuro' : null,
     emp: !empId ? 'Selecione o empreendimento' : null,
     local: local.trim().length < 2 ? 'Informe o local' : null,
-    endereco: endereco.trim().length < 5 ? 'Informe o endereço' : null,
-    bairro: bairro.trim().length < 2 ? 'Informe o bairro' : null,
+    endereco: !online && endereco.trim().length < 5 ? 'Informe o endereço' : null,
+    bairro: !online && bairro.trim().length < 2 ? 'Informe o bairro' : null,
     corretor: !corretor && !automatico ? 'Escolha o corretor' : null,
   };
   const valido = Object.values(erros).every((e) => !e);
@@ -84,8 +85,8 @@ export function AgendarVisitaDialog({ aberto, onOpenChange, lead, onAgendada }: 
         : 'Visita criada · chamado enviado no app do corretor',
       args: {
         p_dados: {
-          lead_id: lead.id, data, hora, empreendimento_id: empId, local_nome: local.trim(), endereco: endereco.trim(),
-          bairro: bairro.trim(), corretor_id: corretor?.id ?? null, perfil: perfil.trim() || null,
+          lead_id: lead.id, data, hora, empreendimento_id: empId, local_nome: local.trim(), endereco: online ? ENDERECO_ONLINE : endereco.trim(),
+          bairro: online ? BAIRRO_ONLINE : bairro.trim(), corretor_id: corretor?.id ?? null, perfil: perfil.trim() || null,
           score: corretor?.score ?? null, motivo_sugestao: corretor?.motivo ?? null, automatico, aviso,
         },
       },
@@ -139,7 +140,7 @@ export function AgendarVisitaDialog({ aberto, onOpenChange, lead, onAgendada }: 
               </div>
 
               <div className="grid gap-1.5">
-                <Label htmlFor="av-local">Local (decorado ou stand) *</Label>
+                <Label htmlFor="av-local">Local (decorado, stand ou online) *</Label>
                 <Input id="av-local" value={local} onChange={(e) => setLocal(e.target.value)} maxLength={120}
                   placeholder="Ex.: Decorado da torre B" aria-invalid={tentou && !!erros.local} />
                 <div className="flex flex-wrap gap-1.5">
@@ -150,10 +151,21 @@ export function AgendarVisitaDialog({ aberto, onOpenChange, lead, onAgendada }: 
                       {t}
                     </button>
                   ))}
+                  <button type="button" onClick={() => setLocal(LOCAL_ONLINE)}
+                    className={cn('inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs transition-colors',
+                      online ? 'border-primary bg-primary/10 text-primary-dark' : 'hover:bg-muted')}>
+                    <Video className="h-3 w-3" aria-hidden /> {LOCAL_ONLINE}
+                  </button>
                 </div>
                 {erro('local')}
               </div>
 
+              {online ? (
+                <p className="flex gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
+                  <Video className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+                  <span>Visita por videochamada na <strong>Sala MeMude</strong>. O cliente e o corretor recebem cada um o seu link; o cliente entra pelo celular, sem instalar nada. A sala abre 15 minutos antes do horário.</span>
+                </p>
+              ) : (<>
               <div className="grid gap-1.5">
                 <div className="flex items-center justify-between"><Label htmlFor="av-end">Endereço *</Label><Sugestao ativo={sugeridos.endereco} /></div>
                 <Input id="av-end" value={endereco} maxLength={300} aria-invalid={tentou && !!erros.endereco}
@@ -166,6 +178,7 @@ export function AgendarVisitaDialog({ aberto, onOpenChange, lead, onAgendada }: 
                   onChange={(e) => { setBairro(e.target.value); setSugeridos((s) => ({ ...s, bairro: false })); }} />
                 {erro('bairro')}
               </div>
+              </>)}
 
               <div className="grid gap-1.5">
                 <div className="flex items-center justify-between"><Label htmlFor="av-perfil">Perfil do cliente</Label><Sugestao ativo={sugeridos.perfil} /></div>

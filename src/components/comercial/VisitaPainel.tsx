@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Building2, CalendarClock, ExternalLink, History, Loader2, MapPin, MessageCircle, MoreHorizontal, Pencil, User, XCircle,
+  Building2, CalendarClock, ExternalLink, History, Loader2, MapPin, MessageCircle, MoreHorizontal, Pencil, User, Video, XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -18,12 +18,13 @@ import { cn } from '@/lib/utils';
 import { useAcaoVisita, useConfigComercial, useEquipe, useVisita } from '@/hooks/comercial/dados';
 import { useAbrirVisita } from '@/hooks/comercial/useAbrirVisita';
 import { nomeCorretor } from '@/lib/comercial/nomes';
-import { ROTULO_STATUS_VISITA, ROTULO_TAREFA, STATUS_VISITA_ATIVOS } from '@/lib/comercial/constantes';
+import { BAIRRO_ONLINE, ENDERECO_ONLINE, LOCAL_ONLINE, ROTULO_STATUS_VISITA, ROTULO_TAREFA, STATUS_VISITA_ATIVOS, ehLocalOnline } from '@/lib/comercial/constantes';
 import { formatarData, formatarDataHora, formatarDiaSemana, formatarHora } from '@/lib/comercial/datas';
 import { linkEmpreendimento, momentosLiberados } from '@/lib/comercial/mensagens';
 import { telefoneCanonico } from '@/lib/comercial/telefone';
 import { AcoesVisita, CancelarDialog, ReagendarDialog } from './AcoesVisita';
 import { MensagensVisita } from './MensagensVisita';
+import { SalaOnlineVisita } from './SalaOnlineVisita';
 import { PerfilCliente } from './PerfilCliente';
 import { StatusVisitaBadge } from './ui';
 import { descreverEvento } from '@/lib/comercial/eventos';
@@ -154,6 +155,7 @@ function ConteudoVisita({ id }: { id: string }) {
         </TabsList>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-4">
           <TabsContent value="andamento" className="mt-0 space-y-4">
+            {v.online && <SalaOnlineVisita visitaId={v.id} />}
             <AcoesVisita visita={v as never} convites={convites as never} tarefas={tarefas as never} onMensagens={() => setAba('mensagens')} />
             <PerfilCliente leadId={v.lead_id} aoAbrirVisita={abrir} visitaAtual={v.id} />
             <section className="rounded-xl border bg-card p-4">
@@ -245,7 +247,18 @@ function EditarLocalDialog({ aberto, onOpenChange, visita }: {
           <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Alterar o local desfaz a confirmação do cliente: reenvie a mensagem com o novo endereço.</p>
         )}
         <div className="grid gap-3">
-          <div className="grid gap-1.5"><Label htmlFor="el-local">Local</Label><Input id="el-local" value={f.local_nome} maxLength={120} onChange={(e) => setF({ ...f, local_nome: e.target.value })} /></div>
+          <div className="grid gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="el-local">Local</Label>
+              {!ehLocalOnline(f.local_nome) && (
+                <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs"
+                  onClick={() => setF({ ...f, local_nome: LOCAL_ONLINE, endereco: ENDERECO_ONLINE, bairro: BAIRRO_ONLINE })}>
+                  <Video className="h-3.5 w-3.5" /> Tornar online
+                </Button>
+              )}
+            </div>
+            <Input id="el-local" value={f.local_nome} maxLength={120} onChange={(e) => setF({ ...f, local_nome: e.target.value })} />
+          </div>
           <div className="grid gap-1.5"><Label htmlFor="el-end">Endereço</Label><Input id="el-end" value={f.endereco} maxLength={300} onChange={(e) => setF({ ...f, endereco: e.target.value })} /></div>
           <div className="grid gap-1.5"><Label htmlFor="el-bairro">Bairro</Label><Input id="el-bairro" value={f.bairro} maxLength={120} onChange={(e) => setF({ ...f, bairro: e.target.value })} /></div>
           <div className="grid gap-1.5"><Label htmlFor="el-perfil">Perfil do cliente</Label><Textarea id="el-perfil" rows={3} maxLength={2000} value={f.perfil} onChange={(e) => setF({ ...f, perfil: e.target.value })} /></div>

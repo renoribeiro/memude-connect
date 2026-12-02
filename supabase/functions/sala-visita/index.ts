@@ -3,6 +3,8 @@
 // (15 min antes até 3 h depois do início). A sala na Daily é criada na primeira entrada.
 // Gravação: só com o aceite do cliente (marcado na página). Depois que ele entra, a página pede "gravar":
 // grava só o áudio e transcreve em português.
+// Ajuda: o corretor toca em "Preciso de ajuda" e o closer recebe aviso urgente com o link da equipe (papel "equipe").
+// Ninguém é "dono" da sala: o corretor não consegue parar a gravação que o cliente aceitou.
 import { clienteServico, ErroHttp, json, lerJson, preflight, responderErro } from '../_shared/fase1-http.ts';
 import { chaveDaily, convite, criarSala, daily, iniciarGravacao, iniciarTranscricao, PROPRIEDADES_GRAVACAO } from '../_shared/daily.ts';
 
@@ -10,7 +12,7 @@ const ABRE_ANTES_MIN = 15;
 const FECHA_DEPOIS_MIN = 180;
 
 type Dados = {
-  visita_id: string; papel: 'cliente' | 'corretor'; status: string; excluida: boolean; online: boolean; inicio: string;
+  visita_id: string; papel: 'cliente' | 'corretor' | 'equipe'; status: string; excluida: boolean; online: boolean; inicio: string;
   cliente: string; corretor: string; empreendimento: string | null; imagem: string | null;
   sala_nome: string | null; sala_url: string | null; sala_id: string | null; aceite_gravacao_em: string | null;
 };
@@ -43,11 +45,18 @@ Deno.serve(async (req) => {
       papel: d.papel, situacao: s.situacao, inicio: d.inicio, abre_em: new Date(s.abre).toISOString(),
       cliente: d.cliente, corretor: d.corretor, empreendimento: d.empreendimento, imagem: d.imagem,
     };
-    if (acao !== 'entrar' && acao !== 'gravar') return json(req, publico);
+    if (acao !== 'entrar' && acao !== 'gravar' && acao !== 'ajuda') return json(req, publico);
 
     if (s.situacao === 'cedo') throw new ErroHttp(409, 'A sala ainda não abriu. Ela abre 15 minutos antes do horário marcado.');
     if (s.situacao === 'encerrada') throw new ErroHttp(409, 'O horário desta visita já passou. Fale com a MeMude para remarcar.');
     if (s.situacao === 'cancelada') throw new ErroHttp(409, 'Esta visita foi cancelada ou remarcada. Fale com a MeMude.');
+    if (acao === 'ajuda') {
+      if (d.papel !== 'corretor') throw new ErroHttp(403, 'Só o corretor pode pedir ajuda pela sala.');
+      const { data: avisado, error: e } = await servico.rpc('sala_pedir_ajuda', { p_visita: d.visita_id });
+      if (e) throw e;
+      return json(req, { avisado: !!avisado });
+    }
+
     const chave = await chaveDaily(servico);
 
     if (acao === 'gravar') {
@@ -94,9 +103,9 @@ Deno.serve(async (req) => {
     }
 
     const tokenSala = await convite(chave, nome, {
-      nome: d.papel === 'corretor' ? `${d.corretor} · MeMude` : d.cliente,
+      nome: d.papel === 'corretor' ? `${d.corretor} · MeMude` : d.papel === 'equipe' ? 'Equipe MeMude' : d.cliente,
       id: d.papel,
-      dono: d.papel === 'corretor',
+      dono: false,
       expiraEm: exp,
     });
     return json(req, { ...publico, url, convite: tokenSala, gravar: d.papel === 'cliente' && (aceite === true || !!d.aceite_gravacao_em) });

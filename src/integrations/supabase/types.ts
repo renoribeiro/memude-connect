@@ -6882,6 +6882,8 @@ export type Database = {
         }[]
       }
       chave_daily_status: { Args: never; Returns: Json }
+      avaliacao_info: { Args: { p_token: string }; Returns: Json }
+      avaliacao_responder: { Args: { p_comentario?: string; p_nota: number; p_token: string }; Returns: undefined }
       cleanup_old_whatsapp_verification: { Args: never; Returns: undefined }
       compact_operational_tables_if_needed: {
         Args: never

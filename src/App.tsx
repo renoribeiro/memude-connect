@@ -14,6 +14,7 @@ const AuthPage = lazy(() => import("./components/auth/AuthPage"));
 const ResetPasswordPage = lazy(() => import("./components/auth/ResetPasswordPage"));
 const Unauthorized = lazy(() => import("./pages/Unauthorized"));
 const SalaVisita = lazy(() => import("./pages/SalaVisita"));
+const AvaliarVisita = lazy(() => import("./pages/AvaliarVisita"));
 const UserManagement = lazy(() => import("./pages/admin/UserManagement"));
 const Leads = lazy(() => import("./pages/admin/Leads"));
 const Corretores = lazy(() => import("./pages/admin/Corretores"));
@@ -60,6 +61,8 @@ const App = () => (
                 <Route path="/unauthorized" element={<Unauthorized />} />
                 {/* Sala MeMude: link pessoal da visita online (sem login) */}
                 <Route path="/sala/:token" element={<SalaVisita />} />
+                {/* Avaliação do atendimento pelo cliente (sem login) */}
+                <Route path="/avaliar/:token" element={<AvaliarVisita />} />
 
                 {/* Protected Routes */}
                 <Route path="/" element={

@@ -115,6 +115,9 @@ interface Analise {
 
 interface Conversa { id: string; lead_id: string | null; etapa: string; dono_id: string | null; dono_papel: string; nome_contato: string | null; telefone: string }
 
+/** Para comparar trechos: minúsculas, sem asteriscos e com espaços/quebras de linha unificados. */
+const normalizar = (texto: string) => texto.toLowerCase().replace(/[*_]/g, '').replace(/\s+/g, ' ').trim();
+
 const agora = () => new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, dateStyle: 'full', timeStyle: 'short' }).format(new Date());
 const hora = (iso: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 
@@ -125,6 +128,9 @@ function instrucoes() {
     `Agora: ${agora()} (horário de Fortaleza).`,
     'Regras:',
     '- Use somente o que está escrito na conversa. Nunca invente renda, prazo ou interesse. Na dúvida, null.',
+    '- Linhas marcadas "MENSAGEM AUTOMÁTICA" são modelos enviados pelo sistema (confirmação de visita, lembretes, apresentação do corretor).',
+    '  Elas NÃO mostram intenção nem decisão de ninguém: nunca as use como evidência de etapa, status, sinal de compra ou venda fechada.',
+    '  Etapa, status_crm, qualificação e sinal_compra só podem se apoiar no que o CLIENTE escreveu (ou na equipe relatando fato confirmado).',
     '- "resumo": só fatos confirmados. Cliente pedir ou sugerir visita NÃO é visita agendada; diga "quer visitar". Não repita o nome do cliente.',
     '- "etapa": só sugira se a conversa mostra claramente que a etapa atual ficou para trás; senão null. Significados:',
     '  em_atendimento = conversando; proposta = proposta ou simulação enviada, em negociação; documentacao = cliente enviando documentos;',
@@ -149,14 +155,18 @@ function instrucoes() {
 
 async function analisar(db: SupabaseClient, chave: string, c: Conversa) {
   const [{ data: msgs }, { data: lead }] = await Promise.all([
-    db.from('mensagens').select('direcao, tipo, texto, transcricao, autor_nome, origem, criado_em')
+    db.from('mensagens').select('id, direcao, tipo, texto, transcricao, autor_nome, origem, criado_em')
       .eq('conversa_id', c.id).neq('tipo', 'reacao').order('criado_em', { ascending: false }).limit(40),
     c.lead_id
       ? db.from('leads').select('nome, status_atendimento, qualificacao, empreendimentos(nome)').eq('id', c.lead_id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
+  // Mensagens enviadas pelo sistema (modelos da visita) não contam como conversa
+  const { data: autos } = await db.from('visita_mensagens_auto').select('mensagem_id').eq('conversa_id', c.id).not('mensagem_id', 'is', null);
+  const automaticas = new Set((autos ?? []).map((x) => x.mensagem_id));
   const linhas = [...(msgs ?? [])].reverse().map((m) => {
-    const quem = m.direcao === 'entrada' ? 'CLIENTE' : m.direcao === 'nota' ? `NOTA INTERNA (${m.autor_nome ?? 'equipe'})` : `EQUIPE (${m.autor_nome ?? 'celular'})`;
+    const quem = m.direcao === 'entrada' ? 'CLIENTE' : m.direcao === 'nota' ? `NOTA INTERNA (${m.autor_nome ?? 'equipe'})`
+      : automaticas.has(m.id) ? 'MENSAGEM AUTOMÁTICA (modelo do sistema)' : `EQUIPE (${m.autor_nome ?? 'celular'})`;
     const conteudo = m.texto ?? (m.transcricao ? `[áudio] ${m.transcricao}` : `[${m.tipo}]`);
     return `${hora(m.criado_em)} ${quem}: ${conteudo}`.slice(0, 1200);
   });
@@ -183,7 +193,8 @@ async function analisar(db: SupabaseClient, chave: string, c: Conversa) {
   const corpo = await r.json() as { choices?: Array<{ message?: { content?: string; refusal?: string } }> };
   const txt = corpo.choices?.[0]?.message?.content;
   if (!txt) return null;
-  return { a: JSON.parse(txt) as Analise, lead, clienteEsperando: ultima?.direcao === 'entrada', msgs: msgs ?? [] };
+  const textosAutomaticos = (msgs ?? []).filter((m) => automaticas.has(m.id)).map((m) => normalizar(m.texto ?? ''));
+  return { a: JSON.parse(txt) as Analise, lead, clienteEsperando: ultima?.direcao === 'entrada', msgs: msgs ?? [], textosAutomaticos };
 }
 
 async function embedding(chave: string, texto: string) {
@@ -216,8 +227,12 @@ async function aplicar(db: SupabaseClient, chave: string, c: Conversa, res: NonN
   // Prova vazia, "null" escrito por extenso ou só aspas não vale como prova
   const ev: Record<string, string | null> = Object.fromEntries(Object.entries(a.evidencias ?? {}).map(([k, v]) => {
     const t = typeof v === 'string' ? v.trim().replace(/^["'“”]+|["'“”]+$/g, '').trim() : '';
-    return [k, t && t.toLowerCase() !== 'null' ? t.slice(0, 300) : null];
+    // Trecho tirado de mensagem automática (modelo do sistema) não prova nada sobre o cliente
+    const deAutomatica = t.length >= 8 && res.textosAutomaticos.some((auto) => auto.includes(normalizar(t)));
+    return [k, t && t.toLowerCase() !== 'null' && !deAutomatica ? t.slice(0, 300) : null];
   }));
+  // Sinal de compra só vale se o cliente escreveu alguma coisa na conversa
+  if (a.sinal_compra?.ha && !res.msgs.some((m) => m.direcao === 'entrada')) a.sinal_compra.ha = false;
   await db.from('conversas').update({
     resumo_ia: a.resumo.slice(0, 600), temperatura: a.temperatura, ia_falta: a.falta ? a.falta.slice(0, 200) : null,
   }).eq('id', c.id);

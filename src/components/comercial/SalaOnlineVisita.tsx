@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Copy, Headphones, Loader2, Sparkles, Video } from 'lucide-react';
+import { Copy, Headphones, Loader2, LogIn, Sparkles, Video } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -11,7 +11,7 @@ const horaDe = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { time
 const dataDe = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Fortaleza' });
 
 type Links = {
-  cliente?: string; corretor?: string;
+  cliente?: string; corretor?: string; equipe?: string;
   cliente_entrou_em?: string | null; corretor_entrou_em?: string | null;
   duracao_minutos?: number | null; resultado_automatico?: 'no_show' | 'ninguem_entrou' | 'compareceu' | null;
 };
@@ -82,6 +82,11 @@ export function SalaOnlineVisita({ visitaId }: { visitaId: string }) {
           <div className="mt-3 flex flex-wrap gap-2">
             <Button size="sm" onClick={() => copiar(data.cliente, 'cliente')}><Copy /> Copiar link do cliente</Button>
             <Button size="sm" variant="outline" onClick={() => copiar(data.corretor, 'corretor')}><Copy /> Link do corretor</Button>
+            {data.equipe && (
+              <Button size="sm" variant="ghost" asChild>
+                <a href={data.equipe} target="_blank" rel="noreferrer noopener"><LogIn /> Entrar na sala (equipe)</a>
+              </Button>
+            )}
           </div>
           {(data.cliente_entrou_em || data.corretor_entrou_em || data.resultado_automatico) && (
             <ul className="mt-3 space-y-1 text-sm">

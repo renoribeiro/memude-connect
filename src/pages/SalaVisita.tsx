@@ -72,9 +72,10 @@ export default function SalaVisita() {
     try {
       const e = await chamar<Entrada>(token, 'entrar');
       const { default: Daily } = await import('@daily-co/daily-js');
+      // O espaço da chamada já existe na página (escondido); sem ele a Daily abriria uma janelinha flutuante
+      if (!area.current) throw new Error('Não foi possível preparar a sala. Recarregue a página e tente de novo.');
       setNaChamada(true);
-      await new Promise((r) => requestAnimationFrame(r));
-      const frame = Daily.createFrame(area.current!, {
+      const frame = Daily.createFrame(area.current, {
         iframeStyle: { width: '100%', height: '100%', border: '0' },
         showLeaveButton: true,
         showFullscreenButton: true,
@@ -98,12 +99,10 @@ export default function SalaVisita() {
     }
   };
 
-  if (naChamada) {
-    return <div ref={area} className="fixed inset-0 bg-[#140E30]" aria-label="Sala de vídeo da visita" />;
-  }
-
   const corretor = info?.papel === 'corretor';
   return (
+    <>
+    <div ref={area} className={naChamada ? 'fixed inset-0 z-50 bg-[#140E30]' : 'hidden'} aria-label="Sala de vídeo da visita" />
     <main className="min-h-dvh bg-gradient-to-b from-[#422F91] to-[#2C1F6B] px-4 py-6 text-white">
       <div className="mx-auto flex max-w-md flex-col gap-5">
         <div className="self-center rounded-full bg-white px-4 py-2"><Marca rotulo="Sala online" /></div>
@@ -187,5 +186,6 @@ export default function SalaVisita() {
         </p>
       </div>
     </main>
+    </>
   );
 }

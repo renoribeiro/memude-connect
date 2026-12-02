@@ -12,7 +12,7 @@
             "headers": [
                 {
                     "key": "Content-Security-Policy",
-                    "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' https://oxybasvtphosdmlmrfnb.supabase.co wss://oxybasvtphosdmlmrfnb.supabase.co; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests"
+                    "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; frame-src https://memude.daily.co; connect-src 'self' https://oxybasvtphosdmlmrfnb.supabase.co wss://oxybasvtphosdmlmrfnb.supabase.co https://*.daily.co wss://*.daily.co; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests"
                 },
                 {
                     "key": "Referrer-Policy",
@@ -20,7 +20,7 @@
                 },
                 {
                     "key": "Permissions-Policy",
-                    "value": "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()"
+                    "value": "camera=(self \"https://memude.daily.co\"), microphone=(self \"https://memude.daily.co\"), display-capture=(self \"https://memude.daily.co\"), fullscreen=(self \"https://memude.daily.co\"), autoplay=(self \"https://memude.daily.co\"), geolocation=(), payment=(), usb=()"
                 },
                 {
                     "key": "X-Content-Type-Options",

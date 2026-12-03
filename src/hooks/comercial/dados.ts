@@ -266,7 +266,7 @@ export function useLead(id: string | undefined) {
         supabase.from('leads').select('*, empreendimentos(id, nome, wp_post_id)').eq('id', id!).single(),
         supabase.from('lead_eventos').select('*').eq('lead_id', id!).order('criado_em', { ascending: false }).limit(200),
         supabase.from('visitas')
-          .select('id, data_visita, horario_visita, status, local_nome, meeting_address, created_at, empreendimentos(nome), corretores(profiles(first_name, last_name))')
+          .select('id, data_visita, horario_visita, status, local_nome, meeting_address, created_at, empreendimentos(nome), corretores!visitas_corretor_id_fkey(profiles(first_name, last_name))')
           .eq('lead_id', id!).is('deleted_at', null).order('data_visita', { ascending: false }),
         supabase.from('crm_leads')
           .select('id, valor_estimado, tag, created_at, moved_at, crm_stages(nome, cor), crm_pipelines(nome), empreendimentos(nome)')
@@ -291,7 +291,7 @@ export function useLead(id: string | undefined) {
 }
 
 // ===== Visitas =====
-const SELECT_VISITA_LISTA = 'id, visit_code, data_visita, horario_visita, status, local_nome, meeting_address, meeting_neighborhood, fase1, criado_por, corretor_id, empreendimento_id, lead_id, leads(id, nome, telefone, telefone_exibicao, fonte), empreendimentos(id, nome), corretores(id, whatsapp, profiles(first_name, last_name))' as const;
+const SELECT_VISITA_LISTA = 'id, visit_code, data_visita, horario_visita, status, local_nome, meeting_address, meeting_neighborhood, fase1, criado_por, corretor_id, empreendimento_id, lead_id, leads(id, nome, telefone, telefone_exibicao, fonte), empreendimentos(id, nome), corretores!visitas_corretor_id_fkey(id, whatsapp, profiles(first_name, last_name))' as const;
 
 export function useVisitasPeriodo(inicio: string, fim: string) {
   return useQuery({
@@ -317,7 +317,7 @@ export function useVisita(id: string | null) {
     queryFn: async () => {
       const [v, ciclo, convites, tarefas, eventos] = await Promise.all([
         supabase.from('visitas')
-          .select('*, leads(id, nome, telefone, telefone_exibicao, fonte, observacoes), empreendimentos(id, nome, wp_post_id, endereco), corretores(id, whatsapp, telefone, profiles(first_name, last_name))')
+          .select('*, leads(id, nome, telefone, telefone_exibicao, fonte, observacoes), empreendimentos(id, nome, wp_post_id, endereco), corretores!visitas_corretor_id_fkey(id, whatsapp, telefone, profiles(first_name, last_name))')
           .eq('id', id!).single(),
         supabase.from('visit_cycles').select('*').eq('visita_id', id!).maybeSingle(),
         supabase.from('visita_convites').select('*, corretores(profiles(first_name, last_name))').eq('visita_id', id!).order('enviado_em', { ascending: false }),
@@ -401,7 +401,7 @@ export function useTarefasPendentes() {
       const fimDoDia = new Date(`${somarDias(hojeISO(), 1)}T00:00:00-03:00`).toISOString();
       const { data, error } = await supabase
         .from('tarefas')
-        .select('*, visitas(id, visit_code, data_visita, horario_visita, status, local_nome, tentativas_remarcar, no_show_em, escalada_em, leads(nome, telefone_exibicao), empreendimentos(nome), corretores(profiles(first_name, last_name)), visit_cycles(aviso_corretor)), leads(id, nome)')
+        .select('*, visitas(id, visit_code, data_visita, horario_visita, status, local_nome, tentativas_remarcar, no_show_em, escalada_em, leads(nome, telefone_exibicao), empreendimentos(nome), corretores!visitas_corretor_id_fkey(profiles(first_name, last_name)), visit_cycles(aviso_corretor)), leads(id, nome)')
         .eq('status', 'pendente')
         .lt('disponivel_em', fimDoDia)
         .order('vence_em')

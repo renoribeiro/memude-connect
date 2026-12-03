@@ -74,7 +74,7 @@ export default function Visitas() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("visitas")
-        .select("*, leads(nome, telefone), corretores(profiles(first_name, last_name)), empreendimentos(nome)")
+        .select("*, leads(nome, telefone), corretores!visitas_corretor_id_fkey(profiles(first_name, last_name)), empreendimentos(nome)")
         .is("deleted_at", null)
         .gte("data_visita", de)
         .lte("data_visita", ate)

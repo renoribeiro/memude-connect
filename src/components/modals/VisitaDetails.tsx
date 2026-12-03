@@ -24,7 +24,7 @@ export function VisitaDetails({ visitaId }: { visitaId: string }) {
         .select(`
           *,
           leads(nome, telefone, email),
-          corretores(profiles(first_name, last_name), whatsapp, telefone),
+          corretores!visitas_corretor_id_fkey(profiles(first_name, last_name), whatsapp, telefone),
           empreendimentos(nome, endereco)
         `)
         .eq('id', visitaId)

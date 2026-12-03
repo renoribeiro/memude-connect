@@ -205,3 +205,6 @@ content_path = "./supabase/templates/trocar-email.html"
 [auth.email.template.reauthentication]
 subject = "Seu código de confirmação · MeMude Connect"
 content_path = "./supabase/templates/codigo-de-confirmacao.html"
+
+[functions.agenda-convites]
+verify_jwt = false

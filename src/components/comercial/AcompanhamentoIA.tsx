@@ -11,12 +11,13 @@ const ROTULO_CAMPO: Record<string, string> = {
 };
 const ORDEM_QUALIFICACAO = ['renda', 'entrada_fgts', 'prazo', 'finalidade', 'regiao'];
 const ROTULO_ETAPA: Record<string, string> = {
-  novo: 'Novo', em_atendimento: 'Em atendimento', visita_marcada: 'Visita agendada', visitou: 'Visita realizada', proposta: 'Proposta',
+  novo: 'Novo', em_atendimento: 'Em atendimento', visita_marcada: 'Visita agendada', visitou: 'Visita realizada',
   documentacao: 'Documentação', vendido: 'Vendido', perdido: 'Perdido',
 };
 
 export interface ConversaIA {
   id: string; resumo_ia: string | null; ia_falta: string | null; temperatura: string | null; etapa: string;
+  funil_etapa?: string | null; funil_fase?: string | null;
   ia_analisada_em: string | null; ultima_mensagem_em: string | null;
 }
 export interface MudancaIA {
@@ -59,7 +60,8 @@ export function AcompanhamentoIA({ leadId, conversa, qualificacao, mudancas, nom
               <span><strong>Próximo passo:</strong> {conversa.ia_falta}</span></p>
           )}
           <p className="text-xs text-muted-foreground">
-            Etapa: {ROTULO_ETAPA[conversa.etapa] ?? conversa.etapa}
+            {conversa.funil_fase === 'kanban' ? 'Etapa no CRM' : conversa.funil_fase === 'lead' ? 'Status do lead' : 'Etapa'}:{' '}
+            {conversa.funil_etapa ?? ROTULO_ETAPA[conversa.etapa] ?? conversa.etapa}
             {conversa.ia_analisada_em && ` · lido pela IA em ${formatarDataHora(conversa.ia_analisada_em)}`}
           </p>
         </div>

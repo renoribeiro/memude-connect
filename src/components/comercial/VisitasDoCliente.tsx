@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, ClipboardList, Hourglass, MessageSquareQuote, UserRound } from 'lucide-react';
+import { CalendarDays, ClipboardList, Hourglass, MessageSquareQuote, Sparkles, Star, UserRound } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusVisitaBadge } from '@/components/comercial/ui';
@@ -25,6 +25,25 @@ type VisitaHistorico = {
   corretores: { profiles: { first_name: string | null; last_name: string | null } | null } | null;
 };
 
+/** O que completa a ficha: etapa do funil único, resumo da IA de cada visita online e a nota que o cliente deu. */
+export interface FichaExtra {
+  funil: { fase: 'lead' | 'kanban'; etapa: string } | null;
+  visitas: { id: string; resumo_ia: string | null; resumo_em: string | null; nota_cliente: number | null; comentario_cliente: string | null }[];
+}
+export function useFichaExtra(leadId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['comercial', 'ficha-extra', leadId ?? ''],
+    enabled: !!leadId,
+    retry: false,
+    queryFn: async () => {
+      const chamar = supabase.rpc as unknown as (n: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: Error | null }>;
+      const { data, error } = await chamar('cliente_ficha_extra', { p_lead: leadId });
+      if (error) throw error;
+      return data as FichaExtra;
+    },
+  });
+}
+
 export function useVisitasDoCliente(leadId: string | null | undefined) {
   return useQuery({
     queryKey: ['comercial', 'visitas-do-cliente', leadId ?? ''],
@@ -48,6 +67,8 @@ export function VisitasDoCliente({ leadId, aoAbrir, destacar, className }: {
   leadId: string | null | undefined; aoAbrir?: (visitaId: string) => void; destacar?: string | null; className?: string;
 }) {
   const { data: visitas = [], isLoading } = useVisitasDoCliente(leadId);
+  const { data: extra } = useFichaExtra(leadId);
+  const extraPorVisita = useMemo(() => new Map((extra?.visitas ?? []).map((x) => [x.id, x])), [extra]);
   const { data: equipe = [] } = useEquipe();
   const nomes = useMemo(() => new Map(equipe.map((u) => [u.user_id, u.nome])), [equipe]);
   if (!leadId) return null;
@@ -68,6 +89,7 @@ export function VisitasDoCliente({ leadId, aoAbrir, destacar, className }: {
             const semRetorno = (v.status === 'realizada' && !v.feedback_corretor) || (['agendada', 'confirmada'].includes(v.status)
               && new Date(`${v.data_visita}T${String(v.horario_visita).slice(0, 5)}:00-03:00`).getTime() + 60 * 60_000 < Date.now());
             const sdr = v.criado_por ? nomes.get(v.criado_por) : null;
+            const x = extraPorVisita.get(v.id);
             return (
               <li key={v.id} className={cn('rounded-lg border p-3', destacar === v.id && 'border-primary/50 bg-primary/[0.03]')}>
                 <button type="button" disabled={!aoAbrir} onClick={() => aoAbrir?.(v.id)}
@@ -101,6 +123,22 @@ export function VisitasDoCliente({ leadId, aoAbrir, destacar, className }: {
                     )}
                     {v.feedback_corretor && <p className="mt-1 whitespace-pre-wrap text-sm">{v.feedback_corretor}</p>}
                   </div>
+                )}
+
+                {x?.resumo_ia && (
+                  <div className="mt-2.5">
+                    <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      <Sparkles className="h-3 w-3" aria-hidden /> Resumo do atendimento (IA, pela gravação da visita online)
+                    </p>
+                    <p className="mt-0.5 whitespace-pre-wrap rounded-lg bg-mm-lilas p-2.5 text-sm">{x.resumo_ia}</p>
+                  </div>
+                )}
+
+                {x?.nota_cliente != null && (
+                  <p className="mt-2.5 flex items-start gap-1.5 text-sm">
+                    <Star className="mt-0.5 h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400" aria-hidden />
+                    <span><strong>Nota do cliente:</strong> {x.nota_cliente}/5{x.comentario_cliente ? ` · "${x.comentario_cliente}"` : ''}</span>
+                  </p>
                 )}
 
                 {semRetorno && !v.feedback_corretor && (

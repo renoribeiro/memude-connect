@@ -124,7 +124,7 @@ export function useMensagens(conversaId: string | null, limite = 120) {
 
 // O corretor não recebe o telefone do cliente (nem o identificador do WhatsApp, que contém o número)
 const SEL_EQUIPE = '*, conv_numeros(nome, status), leads(id, nome, status_atendimento, qualificacao, empreendimento_id, fonte, observacoes, empreendimentos(nome))' as const;
-const SEL_CORRETOR = 'id, numero_id, lead_id, nome_contato, dono_id, dono_papel, etapa, ultima_mensagem_em, ultima_previa, ultima_direcao, aguardando_desde, resumo_ia, temperatura, ia_pendente_desde, ia_analisada_em, arquivada, criada_em, ia_falta, foto_url, foto_em, arquivada_em, conv_numeros(nome, status), leads(id, nome, status_atendimento, qualificacao, empreendimento_id, fonte, observacoes, empreendimentos(nome))';
+const SEL_CORRETOR = 'id, numero_id, lead_id, nome_contato, dono_id, dono_papel, etapa, funil_etapa, funil_fase, ultima_mensagem_em, ultima_previa, ultima_direcao, aguardando_desde, resumo_ia, temperatura, ia_pendente_desde, ia_analisada_em, arquivada, criada_em, ia_falta, foto_url, foto_em, arquivada_em, conv_numeros(nome, status), leads(id, nome, status_atendimento, qualificacao, empreendimento_id, fonte, observacoes, empreendimentos(nome))';
 
 export function useConversa(conversaId: string | null, conferirCada?: number) {
   const { isComercial } = useAuth();
@@ -254,6 +254,28 @@ export const useArquivar = () => useAcao(
   (a) => (a.arquivar ? 'Conversa arquivada' : 'Conversa de volta à caixa de entrada'),
 );
 export const useMoverEtapa = () => useAcao((a: { id: string; etapa: string }) => rpc('conversa_mover_etapa', { p_conversa: a.id, p_etapa: a.etapa }));
+
+/** Funil único do cliente: status do lead (planilha) antes da visita; etapa do CRM Kanban a partir da visita agendada. */
+export interface FunilCliente {
+  fase: 'lead' | 'kanban' | null;
+  etapa: string | null;
+  chave?: string;
+  card_id?: string | null;
+  lead_id?: string;
+  opcoes: { nome: string; cor: string | null; bloqueada: boolean }[];
+  pode_mover: boolean;
+}
+export function useFunilConversa(id: string | null | undefined) {
+  return useQuery({
+    queryKey: [...cc.raiz, 'funil', id],
+    enabled: !!id,
+    queryFn: async () => (await rpc('conversa_funil', { p_conversa: id })) as FunilCliente,
+  });
+}
+export const useMoverFunil = () => useAcao(
+  (a: { id: string; etapa: string }) => rpc('conversa_mover_funil', { p_conversa: a.id, p_etapa: a.etapa }),
+  (a) => `Movido para ${a.etapa}`,
+);
 export const useVincularLead = () => useAcao((a: { id: string; lead: string }) => rpc('conversa_vincular_lead', { p_conversa: a.id, p_lead: a.lead }), 'Lead vinculado');
 export const useIniciarConversa = () => useAcao((a: { lead: string; numero?: string }) => rpc('conversa_iniciar', { p_lead: a.lead, p_numero: a.numero ?? null }));
 

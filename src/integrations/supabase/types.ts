@@ -1919,6 +1919,8 @@ export type Database = {
           etapa: string
           foto_em: string | null
           foto_url: string | null
+          funil_etapa: string | null
+          funil_fase: string | null
           ia_analisada_em: string | null
           ia_falta: string | null
           ia_pendente_desde: string | null
@@ -1946,6 +1948,8 @@ export type Database = {
           etapa?: string
           foto_em?: string | null
           foto_url?: string | null
+          funil_etapa?: string | null
+          funil_fase?: string | null
           ia_analisada_em?: string | null
           ia_falta?: string | null
           ia_pendente_desde?: string | null
@@ -1972,6 +1976,8 @@ export type Database = {
           etapa?: string
           foto_em?: string | null
           foto_url?: string | null
+          funil_etapa?: string | null
+          funil_fase?: string | null
           ia_analisada_em?: string | null
           ia_falta?: string | null
           ia_pendente_desde?: string | null

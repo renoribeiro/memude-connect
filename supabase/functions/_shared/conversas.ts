@@ -15,7 +15,8 @@ export const ENTRADAS = ['Tem entrada', 'Entrada + FGTS', 'Só FGTS', 'Ainda nã
 export const PRAZOS = ['Imediato', 'Até 3 meses', '3 a 6 meses', 'Mais de 6 meses'];
 export const FINALIDADES = ['Moradia', 'Investimento'];
 export const STATUS_CRM = ['NOVO', 'EM CONVERSA', 'INTERESSADO', 'VISITA AGENDADA', 'INVESTIDOR', 'CORRETOR', 'SEM RENDA', 'NÃO INTERESSADO'];
-export const ETAPAS = ['novo', 'em_atendimento', 'visita_marcada', 'visitou', 'proposta', 'documentacao', 'vendido', 'perdido'];
+// Chaves resumidas do funil único (lead antes da visita, CRM Kanban depois). "Proposta" não existe no funil da MeMude.
+export const ETAPAS = ['novo', 'em_atendimento', 'visita_marcada', 'visitou', 'documentacao', 'vendido', 'perdido'];
 
 export interface Evo { url: string; chave: string }
 

@@ -19,6 +19,7 @@ type Aba = 'funil' | 'lista';
 type Filtro = 'todos' | 'esperando' | 'parados' | 'visita';
 const TRES_DIAS = 3 * 86_400_000;
 const ETAPAS_SDR: string[] = ['novo', 'em_atendimento'];
+const MOVER_A_MAO: string[] = ['documentacao', 'perdido'];
 const FILTROS: { valor: Filtro; rotulo: string }[] = [
   { valor: 'todos', rotulo: 'Todos' }, { valor: 'esperando', rotulo: 'Esperando' },
   { valor: 'parados', rotulo: 'Parados 3 dias+' }, { valor: 'visita', rotulo: 'Com visita' },
@@ -133,7 +134,8 @@ export default function AppClientes({ conversas, carregando, erro, tentar }: {
                             <DropdownMenuContent align="end" className="rounded-2xl">
                               <DropdownMenuLabel>Mover para</DropdownMenuLabel>
                               <DropdownMenuSeparator />
-                              {colunas.filter((x) => x.valor !== c.etapa).map((x) => (
+                              {/* Visita e venda andam sozinhas (agenda, resultado e botão VENDIDO); à mão, só Documentação e Bolsão */}
+                              {colunas.filter((x) => x.valor !== c.etapa && MOVER_A_MAO.includes(x.valor)).map((x) => (
                                 <DropdownMenuItem key={x.valor} onClick={() => mover.mutate({ id: c.id, etapa: x.valor })}>
                                   <span className={cn('mr-2 h-2 w-2 rounded-full', x.ponto)} aria-hidden />{x.rotulo}
                                 </DropdownMenuItem>

@@ -23,6 +23,7 @@ import { WebhookMonitor } from "@/components/automation/WebhookMonitor";
 import { EvolutionInstances } from "@/components/configuracoes/EvolutionInstances";
 import { VisitLifecycleSettings } from '@/components/configuracoes/VisitLifecycleSettings';
 import { ChaveDaily } from '@/components/configuracoes/ChaveDaily';
+import { ChaveResend } from '@/components/configuracoes/ChaveResend';
 import webhookConfigGuide from "@/assets/webhook-config-guide.png";
 
 interface SystemSetting {
@@ -883,6 +884,7 @@ export default function Configuracoes() {
 
           <TabsContent value="integracao" className="space-y-6">
             <ChaveDaily />
+            <ChaveResend />
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">

@@ -117,6 +117,11 @@ interface Conversa { id: string; lead_id: string | null; etapa: string; dono_id:
 
 /** Para comparar trechos: minúsculas, sem asteriscos e com espaços/quebras de linha unificados. */
 const normalizar = (texto: string) => texto.toLowerCase().replace(/[*_]/g, '').replace(/\s+/g, ' ').trim();
+/** Para achar a prova dentro das mensagens: além do normalizar, ignora acentos, pontuação e emojis. */
+const soPalavras = (texto: string) => normalizar(texto).normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/[^a-z0-9]+/g, ' ').trim();
+// "Vendido" só vale com prova que fala de fechamento (assinatura, contrato, sinal…), nunca de visita ou de agenda.
+const PROVA_VENDA = /(assin|contrat|fech|sinal|boleto|reserv|compr|aquisi|escritura|testemunh|pagament|pagu|parab)/;
 
 const agora = () => new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, dateStyle: 'full', timeStyle: 'short' }).format(new Date());
 const hora = (iso: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
@@ -194,7 +199,10 @@ async function analisar(db: SupabaseClient, chave: string, c: Conversa) {
   const txt = corpo.choices?.[0]?.message?.content;
   if (!txt) return null;
   const textosAutomaticos = (msgs ?? []).filter((m) => automaticas.has(m.id)).map((m) => normalizar(m.texto ?? ''));
-  return { a: JSON.parse(txt) as Analise, lead, clienteEsperando: ultima?.direcao === 'entrada', msgs: msgs ?? [], textosAutomaticos };
+  // Mensagens de verdade (sem as automáticas), para conferir que cada prova da IA existe mesmo e quem a escreveu
+  const conversa = (msgs ?? []).filter((m) => !automaticas.has(m.id))
+    .map((m) => ({ direcao: m.direcao as string, txt: soPalavras(m.texto ?? m.transcricao ?? '') })).filter((m) => m.txt);
+  return { a: JSON.parse(txt) as Analise, lead, clienteEsperando: ultima?.direcao === 'entrada', msgs: msgs ?? [], textosAutomaticos, conversa };
 }
 
 async function embedding(chave: string, texto: string) {
@@ -229,8 +237,16 @@ async function aplicar(db: SupabaseClient, chave: string, c: Conversa, res: NonN
     const t = typeof v === 'string' ? v.trim().replace(/^["'“”]+|["'“”]+$/g, '').trim() : '';
     // Trecho tirado de mensagem automática (modelo do sistema) não prova nada sobre o cliente
     const deAutomatica = t.length >= 8 && res.textosAutomaticos.some((auto) => auto.includes(normalizar(t)));
-    return [k, t && t.toLowerCase() !== 'null' && !deAutomatica ? t.slice(0, 300) : null];
+    // A prova tem de estar escrita numa mensagem de verdade da conversa (a IA não pode parafrasear nem inventar)
+    const chave = soPalavras(t);
+    const existe = !!chave && res.conversa.some((m) => m.txt.includes(chave));
+    return [k, t && t.toLowerCase() !== 'null' && !deAutomatica && existe ? t.slice(0, 300) : null];
   }));
+  /** Quem escreveu a prova: 'entrada' = cliente. */
+  const autorDaProva = (trecho: string | null) => {
+    const chave = trecho ? soPalavras(trecho) : '';
+    return chave ? res.conversa.find((m) => m.txt.includes(chave))?.direcao ?? null : null;
+  };
   // Sinal de compra só vale se o cliente escreveu alguma coisa na conversa
   if (a.sinal_compra?.ha && !res.msgs.some((m) => m.direcao === 'entrada')) a.sinal_compra.ha = false;
   await db.from('conversas').update({
@@ -269,6 +285,10 @@ async function aplicar(db: SupabaseClient, chave: string, c: Conversa, res: NonN
       }
     }
   }
+  // Vendido precisa de prova que fale de fechamento; Perdido precisa de prova escrita pelo próprio cliente.
+  // Sem isso, a etapa grave é descartada (nem sugestão nem alerta).
+  if (a.etapa === 'vendido' && !(ev.etapa && PROVA_VENDA.test(soPalavras(ev.etapa)))) a.etapa = null;
+  if (a.etapa === 'perdido' && autorDaProva(ev.etapa) !== 'entrada') a.etapa = null;
   if (a.etapa && a.etapa !== c.etapa && ETAPAS_IA.includes(a.etapa) && ev.etapa) {
     const frente = ETAPAS.indexOf(a.etapa) > ETAPAS.indexOf(c.etapa) && !ETAPAS_GRAVES.includes(c.etapa);
     if (ETAPAS_AUTO.includes(a.etapa) && frente) {
@@ -281,9 +301,14 @@ async function aplicar(db: SupabaseClient, chave: string, c: Conversa, res: NonN
       }
     } else {
       await sugerir(db, c, 'etapa', `Mover para ${ROTULO_ETAPA[a.etapa]}`, { etapa: a.etapa });
-      if (ETAPAS_GRAVES.includes(a.etapa)) {
-        await confirmar(`${nome}: a IA entendeu que ${a.etapa === 'vendido' ? 'a venda fechou' : 'o cliente desistiu'}`,
-          `"${String(ev.etapa).slice(0, 300)}"`);
+      // O mesmo aviso grave não volta para a mesma conversa em 14 dias (o closer já respondeu)
+      const fato = a.etapa === 'vendido' ? 'a venda fechou' : 'o cliente desistiu';
+      const { count: recentes } = ETAPAS_GRAVES.includes(a.etapa)
+        ? await db.from('conv_alertas').select('id', { count: 'exact', head: true }).eq('conversa_id', c.id).eq('tipo', 'confirmar_ia')
+          .like('titulo', `%${fato}`).gte('criado_em', new Date(Date.now() - 14 * 86400_000).toISOString())
+        : { count: 0 };
+      if (ETAPAS_GRAVES.includes(a.etapa) && !recentes) {
+        await confirmar(`${nome}: a IA entendeu que ${fato}`, `"${String(ev.etapa).slice(0, 300)}"`);
       }
     }
   }

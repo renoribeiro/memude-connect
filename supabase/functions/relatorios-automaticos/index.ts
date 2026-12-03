@@ -35,9 +35,15 @@ async function montar(db: SupabaseClient, cfg: Config): Promise<Relatorio & { fo
   return { ...r, fonte: cfg.fonte_dados };
 }
 
-async function enviarEmail(cfg: Config, para: string[], assunto: string, html: string, chaveIdempotencia?: string) {
-  const chave = Deno.env.get('RESEND_API_KEY');
-  if (!chave) throw new Error('RESEND_API_KEY não configurada');
+/** Chave do Resend: a do cofre (salva em Configurações › Integrações) vale mais que a variável de ambiente antiga. */
+async function chaveResend(db: SupabaseClient): Promise<string | null> {
+  const { data } = await db.rpc('get_resend_api_key');
+  return (data as string | null) || Deno.env.get('RESEND_API_KEY') || null;
+}
+
+async function enviarEmail(db: SupabaseClient, cfg: Config, para: string[], assunto: string, html: string, chaveIdempotencia?: string) {
+  const chave = await chaveResend(db);
+  if (!chave) throw new Error('Chave do Resend não configurada');
   const headers: Record<string, string> = { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' };
   if (chaveIdempotencia) headers['Idempotency-Key'] = chaveIdempotencia;
   const r = await fetch('https://api.resend.com/emails', {
@@ -94,7 +100,7 @@ async function enviar(db: SupabaseClient, cfg: Config, userId: string | null) {
     const id = await reservar(db, cfg, rel.referencia, canal, destinos, rel.assunto, userId);
     if (id === null) { resultado[canal] = 'já enviado hoje'; continue; }
     try {
-      if (canal === 'email') await enviarEmail(cfg, destinos, rel.assunto, rel.html, `relatorio-${cfg.id}-${rel.referencia}-${id}`);
+      if (canal === 'email') await enviarEmail(db, cfg, destinos, rel.assunto, rel.html, `relatorio-${cfg.id}-${rel.referencia}-${id}`);
       else await enviarWhatsapp(db, cfg, rel.whatsapp!);
       resultado[canal] = 'enviado';
     } catch (e) {
@@ -106,7 +112,7 @@ async function enviar(db: SupabaseClient, cfg: Config, userId: string | null) {
 }
 
 async function diagnostico(db: SupabaseClient) {
-  const chave = Deno.env.get('RESEND_API_KEY');
+  const chave = await chaveResend(db);
   const out: Record<string, unknown> = { resend_configurado: !!chave };
   if (chave) {
     const r = await fetch('https://api.resend.com/domains', { headers: { Authorization: `Bearer ${chave}` }, signal: AbortSignal.timeout(10000) });
@@ -163,7 +169,7 @@ Deno.serve(async (req) => {
           const { data } = await db.auth.admin.getUserById(acesso.userId!);
           if (!data?.user?.email) throw new Error('Seu usuário não tem e-mail');
           destinos = [data.user.email];
-          await enviarEmail(config, destinos, `[TESTE] ${rel.assunto}`, rel.html);
+          await enviarEmail(db, config, destinos, `[TESTE] ${rel.assunto}`, rel.html);
         } else {
           if (!rel.whatsapp) throw new Error('Este relatório não tem versão para WhatsApp');
           destinos = [config.whatsapp_destino ?? ''];

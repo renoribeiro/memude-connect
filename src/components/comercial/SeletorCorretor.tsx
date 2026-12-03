@@ -14,11 +14,13 @@ export interface CorretorEscolhido {
   motivo: string;
 }
 
-const CRITERIOS: { chave: 'conversao' | 'aderencia' | 'aceite' | 'nota'; rotulo: string }[] = [
-  { chave: 'conversao', rotulo: 'Conversão' },
+const CRITERIOS: { chave: 'aderencia' | 'conversao' | 'nota' | 'construtoras' | 'aceite' | 'equilibrio'; rotulo: string }[] = [
   { chave: 'aderencia', rotulo: 'Aderência' },
-  { chave: 'aceite', rotulo: 'Aceite' },
+  { chave: 'conversao', rotulo: 'Conversão' },
   { chave: 'nota', rotulo: 'Nota' },
+  { chave: 'construtoras', rotulo: 'Construtoras' },
+  { chave: 'aceite', rotulo: 'Aceite' },
+  { chave: 'equilibrio', rotulo: 'Menos visitas' },
 ];
 
 function corScore(s: number | null) {
@@ -89,9 +91,10 @@ export function SeletorCorretor({ empreendimentoId, data, hora, visitaId, exclui
                     {c.ja_convidado && <span className="rounded bg-muted px-1.5 text-[10px] font-semibold uppercase text-muted-foreground">Já convidado</span>}
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">{c.motivo}</p>
-                  <div className="mt-2 grid grid-cols-4 gap-2">
+                  <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
                     {CRITERIOS.map((k) => {
-                      const v = c[k.chave] === null ? null : Number(c[k.chave]);
+                      const bruto = (c.detalhe as Record<string, unknown> | null)?.[k.chave];
+                      const v = bruto === null || bruto === undefined ? null : Number(bruto);
                       return (
                         <div key={k.chave} title={`${k.rotulo}: ${v === null ? 'sem dados' : `${Math.round(v)}/100`} · peso ${pesos[k.chave] ?? 0}%`}>
                           <div className="flex justify-between text-[10px] text-muted-foreground"><span>{k.rotulo}</span><span>{v === null ? '—' : Math.round(v)}</span></div>
@@ -126,8 +129,9 @@ export function SeletorCorretor({ empreendimentoId, data, hora, visitaId, exclui
             <span className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground"><Info className="h-3.5 w-3.5" /> Como o rating é calculado</span>
           </TooltipTrigger>
           <TooltipContent className="max-w-xs text-xs">
-            Conversão 40% · Aderência ao perfil 30% · Aceite 15% · Nota do cliente 15% (pesos editáveis em Ajustes).
-            Com menos de 5 visitas realizadas, usa a média geral; critérios sem dados têm o peso redistribuído.
+            Aderência ao perfil, conversão, nota do cliente, construtoras atendidas, aceite e menos visitas nos últimos 30 dias
+            (pesos editáveis em Ajustes). Sem avaliação do cliente, a nota é 5. Com poucas visitas realizadas, conversão e aceite
+            usam a média geral; critérios sem dados têm o peso redistribuído.
           </TooltipContent>
         </Tooltip>
       </div>

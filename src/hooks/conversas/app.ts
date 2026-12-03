@@ -93,7 +93,7 @@ export function useVisitasParaContar() {
 }
 export type VisitaParaContar = NonNullable<ReturnType<typeof useVisitasParaContar>['data']>[number];
 
-export type ResultadoVisita = 'vai_comprar' | 'pensando' | 'nao_gostou' | 'quer_outros' | 'no_show';
+export type ResultadoVisita = 'vai_comprar' | 'pensando' | 'nao_gostou' | 'quer_outros' | 'no_show' | 'desistiu';
 
 export function useRegistrarVisita() {
   const qc = useQueryClient();

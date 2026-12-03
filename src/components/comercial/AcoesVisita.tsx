@@ -24,10 +24,11 @@ type Visita = {
 };
 
 const RESULTADO_CORRETOR: Record<string, { rotulo: string; texto: string }> = {
-  vai_comprar: { rotulo: 'Gostou e quer comprar', texto: 'Continua com o corretor; o closer foi avisado.' },
+  vai_comprar: { rotulo: 'Visitou e vai comprar', texto: 'Continua com o corretor; o closer foi avisado.' },
   pensando: { rotulo: 'Gostou e está pensando', texto: 'Continua com o corretor.' },
-  nao_gostou: { rotulo: 'Não gostou do imóvel', texto: 'A conversa voltou para a SDR.' },
-  quer_outros: { rotulo: 'Quer ver outros imóveis', texto: 'A conversa voltou para a SDR oferecer outras opções.' },
+  nao_gostou: { rotulo: 'Visitou e não gostou', texto: 'A conversa voltou para a SDR.' },
+  quer_outros: { rotulo: 'Visitou e quer ver mais opções', texto: 'Continua com o corretor, que mostra outras opções.' },
+  desistiu: { rotulo: 'Desistiu e não visitou', texto: 'Visita cancelada; a conversa voltou para a SDR.' },
 };
 type Convite = { id: string; corretor_id: string; enviado_em: string; resposta: string | null; automatico?: boolean; canal?: string; corretores?: { profiles?: { first_name?: string | null; last_name?: string | null } | null } | null };
 type Tarefa = {

@@ -11,10 +11,11 @@ import { cn } from '@/lib/utils';
 
 /** O que o corretor contou no app depois da visita (é a versão que vale: não há retorno do cliente a conferir). */
 export const RESULTADO_VISITA: Record<string, { rotulo: string; tom: 'bom' | 'neutro' | 'ruim' }> = {
-  vai_comprar: { rotulo: 'Gostou e quer comprar', tom: 'bom' },
+  vai_comprar: { rotulo: 'Visitou e vai comprar', tom: 'bom' },
   pensando: { rotulo: 'Gostou e está pensando', tom: 'neutro' },
-  nao_gostou: { rotulo: 'Não gostou do imóvel', tom: 'ruim' },
-  quer_outros: { rotulo: 'Quer ver outros imóveis', tom: 'neutro' },
+  nao_gostou: { rotulo: 'Visitou e não gostou', tom: 'ruim' },
+  quer_outros: { rotulo: 'Visitou e quer ver mais opções', tom: 'neutro' },
+  desistiu: { rotulo: 'Desistiu e não visitou', tom: 'ruim' },
 };
 
 type VisitaHistorico = {

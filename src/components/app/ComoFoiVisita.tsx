@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarX2, Flame, Hourglass, Loader2, Search, ThumbsDown } from 'lucide-react';
+import { CalendarX2, Flame, Hourglass, Loader2, Search, ThumbsDown, UserX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -8,11 +8,12 @@ import { useRegistrarVisita, type ResultadoVisita, type VisitaParaContar } from 
 import { quandoCurto } from './Chamado';
 
 const OPCOES: { valor: ResultadoVisita; titulo: string; texto: string; icone: typeof Flame; motivo?: boolean }[] = [
-  { valor: 'vai_comprar', titulo: 'Gostou e quer comprar', texto: 'O closer da MeMude é avisado para te ajudar a fechar.', icone: Flame },
+  { valor: 'vai_comprar', titulo: 'Visitou e vai comprar', texto: 'O closer da MeMude é avisado para te ajudar a fechar.', icone: Flame },
   { valor: 'pensando', titulo: 'Gostou e está pensando', texto: 'O cliente continua com você.', icone: Hourglass },
-  { valor: 'nao_gostou', titulo: 'Não gostou do imóvel', texto: 'A equipe da MeMude assume e procura outra opção.', icone: ThumbsDown, motivo: true },
-  { valor: 'quer_outros', titulo: 'Quer ver outros imóveis', texto: 'A equipe da MeMude mostra outras opções para ele.', icone: Search, motivo: true },
-  { valor: 'no_show', titulo: 'Não compareceu', texto: 'A equipe da MeMude remarca com o cliente.', icone: CalendarX2 },
+  { valor: 'quer_outros', titulo: 'Visitou e quer ver mais opções', texto: 'O cliente continua com você: mostre outras opções.', icone: Search, motivo: true },
+  { valor: 'nao_gostou', titulo: 'Visitou e não gostou', texto: 'O cliente volta para a SDR, que procura outra opção.', icone: ThumbsDown, motivo: true },
+  { valor: 'no_show', titulo: 'No-show (não compareceu)', texto: 'O cliente volta para a SDR remarcar.', icone: CalendarX2 },
+  { valor: 'desistiu', titulo: 'Desistiu e não visitou', texto: 'A visita é cancelada e o cliente volta para a SDR.', icone: UserX },
 ];
 
 const nomeLead = (v: VisitaParaContar) => (v.leads as { nome?: string } | null)?.nome ?? 'Cliente';
@@ -65,10 +66,10 @@ export function ComoFoiVisita({ visita, aberto, aoFechar, obrigatorio }: { visit
           {escolha && (
             <div className="mt-4 space-y-1.5">
               <label htmlFor="como-foi-motivo" className="text-sm font-bold">
-                {opcao?.motivo ? 'O que ele achou? *' : escolha === 'no_show' ? 'O que aconteceu? *' : 'Conte para o closer como foi *'}
+                {opcao?.motivo ? 'O que ele achou? *' : escolha === 'no_show' || escolha === 'desistiu' ? 'O que aconteceu? *' : 'Conte para o closer como foi *'}
               </label>
               <Textarea id="como-foi-motivo" rows={3} maxLength={1000} value={motivo} onChange={(e) => setMotivo(e.target.value)} className="text-base"
-                placeholder={opcao?.motivo ? 'Ex.: achou a planta pequena, quer 3 quartos e mais perto do trabalho' : escolha === 'no_show' ? 'Ex.: esperei 30 min, liguei e não atendeu' : 'Ex.: gostou da área de lazer, vai conversar com a esposa e responde até sexta'} />
+                placeholder={opcao?.motivo ? 'Ex.: achou a planta pequena, quer 3 quartos e mais perto do trabalho' : escolha === 'no_show' ? 'Ex.: esperei 30 min, liguei e não atendeu' : escolha === 'desistiu' ? 'Ex.: avisou que comprou em outro lugar e não quer mais visitar' : 'Ex.: gostou da área de lazer, vai conversar com a esposa e responde até sexta'} />
               <p className={cn('text-xs', faltaMotivo && motivo.trim() ? 'text-mm-rosa-texto' : 'text-muted-foreground')}>
                 {faltaMotivo ? 'Escreva pelo menos uma frase. ' : ''}O closer recebe na hora e isso fica no perfil do cliente.
               </p>

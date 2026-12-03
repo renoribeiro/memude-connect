@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { VisitaModal } from "@/components/modals/VisitaModal";
 import { VisitaActions } from "@/components/actions/VisitaActions";
@@ -24,6 +25,7 @@ interface Visita {
   id: string;
   visit_code?: string;
   lead_id: string;
+  corretor_id?: string | null;
   data_visita: string;
   horario_visita: string;
   status: string;
@@ -47,6 +49,12 @@ const COR_STATUS: Record<string, string> = {
   reagendada: "bg-slate-100 text-slate-600 ring-slate-500/20",
 };
 
+const TODOS = "todos";
+const SEM_CORRETOR = "sem_corretor";
+
+const nomeCorretor = (v: Visita) =>
+  [v.corretores?.profiles?.first_name, v.corretores?.profiles?.last_name].filter(Boolean).join(" ") || "Corretor sem nome";
+
 /** Tela de visitas: resumo do período e a lista completa, da mais recente para a mais antiga. */
 export default function Visitas() {
   const { profile } = useAuth();
@@ -55,6 +63,7 @@ export default function Visitas() {
   const [detalheAberto, setDetalheAberto] = useState(false);
   const [visitaId, setVisitaId] = useState<string | undefined>();
   const [sincronizar, setSincronizar] = useState(false);
+  const [corretor, setCorretor] = useState<string>(TODOS);
 
   const ordenados = [...meses].sort();
   const de = mes(ordenados[0]).de;
@@ -78,7 +87,34 @@ export default function Visitas() {
   });
 
   // Meses podem não ser contínuos (ex.: setembro e novembro): fica só o que foi escolhido.
-  const doPeriodo = useMemo(() => visitas.filter((v) => meses.includes(v.data_visita.slice(0, 7))), [visitas, meses]);
+  const dosMeses = useMemo(() => visitas.filter((v) => meses.includes(v.data_visita.slice(0, 7))), [visitas, meses]);
+
+  // Corretores com visita nos meses escolhidos, em ordem alfabética, com a contagem de cada um.
+  const corretores = useMemo(() => {
+    const mapa = new Map<string, { nome: string; total: number }>();
+    for (const v of dosMeses) {
+      if (!v.corretor_id) continue;
+      const atual = mapa.get(v.corretor_id) ?? { nome: nomeCorretor(v), total: 0 };
+      atual.total += 1;
+      mapa.set(v.corretor_id, atual);
+    }
+    return [...mapa.entries()].map(([id, c]) => ({ id, ...c })).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  }, [dosMeses]);
+  const semCorretor = dosMeses.filter((v) => !v.corretor_id).length;
+
+  const doPeriodo = useMemo(() => {
+    if (corretor === TODOS) return dosMeses;
+    if (corretor === SEM_CORRETOR) return dosMeses.filter((v) => !v.corretor_id);
+    return dosMeses.filter((v) => v.corretor_id === corretor);
+  }, [dosMeses, corretor]);
+
+  // Nome guardado na escolha: se o corretor não tiver visita nos meses novos, o filtro continua legível.
+  const [nomeEscolhido, setNomeEscolhido] = useState("");
+  const escolherCorretor = (id: string) => {
+    setCorretor(id);
+    setNomeEscolhido(corretores.find((c) => c.id === id)?.nome ?? "");
+  };
+  const filtroCorretor = corretor === TODOS ? null : corretor === SEM_CORRETOR ? "sem corretor" : nomeEscolhido || "corretor escolhido";
 
   if (!profile) return null;
 
@@ -99,6 +135,22 @@ export default function Visitas() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <SeletorMeses valor={meses} onChange={setMeses} />
+            <Select value={corretor} onValueChange={escolherCorretor}>
+              <SelectTrigger className="h-9 w-60" aria-label="Filtrar por corretor">
+                <User className="mr-1.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                <SelectValue placeholder="Todos os corretores" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TODOS}>Todos os corretores</SelectItem>
+                {corretores.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>{c.nome} ({c.total})</SelectItem>
+                ))}
+                {semCorretor > 0 && <SelectItem value={SEM_CORRETOR}>Sem corretor ({semCorretor})</SelectItem>}
+                {corretor !== TODOS && corretor !== SEM_CORRETOR && !corretores.some((c) => c.id === corretor) && (
+                  <SelectItem value={corretor}>{nomeEscolhido || "Corretor escolhido"} (0)</SelectItem>
+                )}
+              </SelectContent>
+            </Select>
             <Button variant="outline" onClick={() => setSincronizar(true)}>
               <CalendarSync className="mr-1.5 h-4 w-4" /> Sincronizar agenda
             </Button>
@@ -108,17 +160,24 @@ export default function Visitas() {
           </div>
         </div>
 
-        <ResumoVisitasMes visitas={doPeriodo} periodo={descreverMeses(meses)} />
+        <ResumoVisitasMes visitas={doPeriodo} periodo={descreverMeses(meses) + (filtroCorretor ? ` · ${filtroCorretor}` : "")} />
 
         <section className="rounded-xl border bg-card shadow-sm">
           <header className="flex items-center justify-between border-b px-5 py-3">
             <h2 className="text-sm font-semibold">Visitas do período <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums">{doPeriodo.length}</span></h2>
-            <span className="text-xs text-muted-foreground">Mais recentes primeiro</span>
+            <div className="flex items-center gap-3">
+              {filtroCorretor && (
+                <button type="button" onClick={() => setCorretor(TODOS)} className="text-xs font-medium text-primary hover:underline">
+                  Limpar filtro
+                </button>
+              )}
+              <span className="text-xs text-muted-foreground">Mais recentes primeiro</span>
+            </div>
           </header>
           {isLoading ? (
             <div className="space-y-2 p-5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />)}</div>
           ) : !doPeriodo.length ? (
-            <p className="px-5 py-12 text-center text-sm text-muted-foreground">Nenhuma visita em {descreverMeses(meses)}.</p>
+            <p className="px-5 py-12 text-center text-sm text-muted-foreground">Nenhuma visita em {descreverMeses(meses)}{filtroCorretor ? ` para ${filtroCorretor}` : ""}.</p>
           ) : (
             <ul className="divide-y">
               {doPeriodo.map((v) => (

@@ -50,7 +50,7 @@ export function useVisitasDoCliente(leadId: string | null | undefined) {
     enabled: !!leadId,
     queryFn: async () => {
       const { data, error } = await supabase.from('visitas')
-        .select('id, data_visita, horario_visita, status, customer_profile, resultado_cliente, feedback_corretor, proximo_passo, criado_por, empreendimentos(nome), corretores(profiles(first_name, last_name))')
+        .select('id, data_visita, horario_visita, status, customer_profile, resultado_cliente, feedback_corretor, proximo_passo, criado_por, empreendimentos(nome), corretores!visitas_corretor_id_fkey(profiles(first_name, last_name))')
         .eq('lead_id', leadId!).is('deleted_at', null)
         .order('data_visita', { ascending: false }).order('horario_visita', { ascending: false });
       if (error) throw error;

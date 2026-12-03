@@ -127,7 +127,7 @@ where v.deleted_at is null and v.status in ('aguardando_corretor', 'agendada', '
 -- 3) Lembretes ao corretor (notificação no app) -------------------------------------------------------------------
 create table if not exists public.visita_lembretes_corretor (
   visita_id uuid not null references public.visitas(id) on delete cascade,
-  corretor_id uuid not null references public.corretores(id) on delete cascade,
+  corretor_id uuid not null, -- sem FK para corretores: criaria um 2º caminho visitas<->corretores na API
   chave text not null check (chave in ('d5', 'd1', 'h3', 'm30')),
   enviado_em timestamptz not null default now(),
   primary key (visita_id, corretor_id, chave)

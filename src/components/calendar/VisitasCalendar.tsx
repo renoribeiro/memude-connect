@@ -61,7 +61,7 @@ export default function VisitasCalendar() {
           horario_visita,
           status,
           leads(nome, telefone),
-          corretores(
+          corretores!visitas_corretor_id_fkey(
             whatsapp,
             profiles(first_name, last_name)
           ),

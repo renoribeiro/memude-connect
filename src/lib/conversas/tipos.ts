@@ -14,19 +14,18 @@ export type Convite = Fn['corretor_meus_convites']['Returns'][number];
 export type Desempenho = Fn['conversas_desempenho']['Returns'][number];
 export type AtividadeMinha = Fn['minhas_atividades']['Returns'][number];
 
-export type Etapa = 'novo' | 'em_atendimento' | 'visita_marcada' | 'visitou' | 'proposta' | 'documentacao' | 'vendido' | 'perdido';
+export type Etapa = 'novo' | 'em_atendimento' | 'visita_marcada' | 'visitou' | 'documentacao' | 'vendido' | 'perdido';
 
-/** Etapas do funil da conversa (ordem do mini-kanban). */
+/** Chaves resumidas do funil único (cores e filtros). O nome exato vem do lead (planilha) ou do card do CRM Kanban. */
 export const ETAPAS: { valor: Etapa; rotulo: string; cor: string; ponto: string }[] = [
   // Selos da identidade MeMude: 11 px, 800, pílula sem borda; roxo para o andamento, rosa para visita/proposta
   { valor: 'novo', rotulo: 'Novo', cor: 'bg-mm-lilas text-primary', ponto: 'bg-mm-campo' },
-  { valor: 'em_atendimento', rotulo: 'Em atendimento', cor: 'bg-mm-lilas text-primary', ponto: 'bg-primary' },
-  { valor: 'visita_marcada', rotulo: 'Visita agendada', cor: 'bg-mm-rosa-claro text-mm-rosa-texto', ponto: 'bg-mm-rosa' },
-  { valor: 'visitou', rotulo: 'Visita realizada', cor: 'bg-mm-rosa-claro text-mm-rosa-texto', ponto: 'bg-mm-rosa-texto' },
-  { valor: 'proposta', rotulo: 'Proposta', cor: 'bg-mm-acao text-white', ponto: 'bg-mm-acao' },
+  { valor: 'em_atendimento', rotulo: 'Em conversa', cor: 'bg-mm-lilas text-primary', ponto: 'bg-primary' },
+  { valor: 'visita_marcada', rotulo: 'Visita Agendada', cor: 'bg-mm-rosa-claro text-mm-rosa-texto', ponto: 'bg-mm-rosa' },
+  { valor: 'visitou', rotulo: 'Visita Realizada', cor: 'bg-mm-rosa-claro text-mm-rosa-texto', ponto: 'bg-mm-rosa-texto' },
   { valor: 'documentacao', rotulo: 'Documentação', cor: 'bg-mm-alerta-fundo text-mm-alerta', ponto: 'bg-mm-alerta' },
-  { valor: 'vendido', rotulo: 'Vendido', cor: 'bg-mm-sucesso-fundo text-mm-sucesso', ponto: 'bg-mm-sucesso' },
-  { valor: 'perdido', rotulo: 'Perdido', cor: 'bg-muted text-muted-foreground', ponto: 'bg-mm-divisor' },
+  { valor: 'vendido', rotulo: 'Venda Realizada', cor: 'bg-mm-sucesso-fundo text-mm-sucesso', ponto: 'bg-mm-sucesso' },
+  { valor: 'perdido', rotulo: 'Bolsão', cor: 'bg-muted text-muted-foreground', ponto: 'bg-mm-divisor' },
 ];
 export const ETAPA = Object.fromEntries(ETAPAS.map((e) => [e.valor, e])) as Record<Etapa, (typeof ETAPAS)[number]>;
 

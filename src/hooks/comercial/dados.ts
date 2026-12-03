@@ -272,7 +272,7 @@ export function useLead(id: string | undefined) {
           .select('id, valor_estimado, tag, created_at, moved_at, crm_stages(nome, cor), crm_pipelines(nome), empreendimentos(nome)')
           .eq('lead_id', id!).order('created_at', { ascending: false }),
         // Conversa mais recente: o que a IA entendeu (resumo, o que falta, temperatura)
-        supabase.from('conversas').select('id, resumo_ia, ia_falta, temperatura, etapa, ia_analisada_em, ultima_mensagem_em')
+        supabase.from('conversas').select('id, resumo_ia, ia_falta, temperatura, etapa, funil_etapa, funil_fase, ia_analisada_em, ultima_mensagem_em')
           .eq('lead_id', id!).order('ultima_mensagem_em', { ascending: false, nullsFirst: false }).limit(1).maybeSingle(),
         supabase.from('lead_ia_mudancas').select('id, campo, de, para, evidencia, criado_em, desfeita_em, desfeita_por, conversa_id')
           .eq('lead_id', id!).order('criado_em', { ascending: false }).limit(100),

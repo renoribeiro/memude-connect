@@ -15,14 +15,15 @@ const MODELO = 'gpt-4o-mini';
 const FUSO = 'America/Fortaleza';
 // Visita marcada e Visitou andam sozinhas (aceite do corretor e resultado da visita); a IA não sugere essas duas.
 const ETAPAS_IA = ETAPAS.filter((e) => !['novo', 'visita_marcada', 'visitou'].includes(e));
-// Etapas que a IA move sozinha (só para frente). Vendido e Perdido pedem a confirmação do closer.
-const ETAPAS_AUTO = ['em_atendimento', 'proposta', 'documentacao'];
+// Etapas que a IA move sozinha (só para frente), no funil único: antes da visita NOVO -> EM CONVERSA (planilha);
+// depois, o card do Kanban vai para Documentação. Vendido e Perdido pedem a confirmação do closer.
+const ETAPAS_AUTO = ['em_atendimento', 'documentacao'];
 const ETAPAS_GRAVES = ['vendido', 'perdido'];
 const CAMPOS_FICHA: Record<string, string> = {
   status_atendimento: 'status', renda: 'renda', entrada_fgts: 'entrada/FGTS', prazo: 'prazo', finalidade: 'finalidade', regiao: 'região',
 };
 const ROTULO_ETAPA: Record<string, string> = {
-  novo: 'Novo', em_atendimento: 'Em atendimento', visita_marcada: 'Visita agendada', visitou: 'Visita realizada', proposta: 'Proposta',
+  novo: 'Novo', em_atendimento: 'Em atendimento', visita_marcada: 'Visita agendada', visitou: 'Visita realizada',
   documentacao: 'Documentação', vendido: 'Vendido', perdido: 'Perdido',
 };
 // Telefone no texto de quem atende (tentativa de levar o cliente para o número pessoal)
@@ -138,7 +139,7 @@ function instrucoes() {
     '  Etapa, status_crm, qualificação e sinal_compra só podem se apoiar no que o CLIENTE escreveu (ou na equipe relatando fato confirmado).',
     '- "resumo": só fatos confirmados. Cliente pedir ou sugerir visita NÃO é visita agendada; diga "quer visitar". Não repita o nome do cliente.',
     '- "etapa": só sugira se a conversa mostra claramente que a etapa atual ficou para trás; senão null. Significados:',
-    '  em_atendimento = conversando; proposta = proposta ou simulação enviada, em negociação; documentacao = cliente enviando documentos;',
+    '  em_atendimento = conversando; documentacao = cliente enviando documentos para a compra;',
     '  vendido = assinou/fechou; perdido = cliente desistiu claramente. (Visita marcada e visitou o sistema registra sozinho.)',
     '- "status_crm": só se mudou claramente em relação ao status atual; senão null. INTERESSADO = demonstrou interesse real em um imóvel;',
     '  VISITA AGENDADA só com visita confirmada; SEM RENDA = renda insuficiente declarada; NÃO INTERESSADO = recusou.',
@@ -292,12 +293,17 @@ async function aplicar(db: SupabaseClient, chave: string, c: Conversa, res: NonN
   if (a.etapa && a.etapa !== c.etapa && ETAPAS_IA.includes(a.etapa) && ev.etapa) {
     const frente = ETAPAS.indexOf(a.etapa) > ETAPAS.indexOf(c.etapa) && !ETAPAS_GRAVES.includes(c.etapa);
     if (ETAPAS_AUTO.includes(a.etapa) && frente) {
-      await db.from('conversas').update({ etapa: a.etapa }).eq('id', c.id).eq('etapa', c.etapa);
+      // Funil único: a IA move o status do lead (antes da visita) ou o card do Kanban (depois), nunca uma etapa só da conversa.
       if (c.lead_id) {
-        await db.from('lead_eventos').insert({
-          lead_id: c.lead_id, tipo: 'alteracao', campo: 'Etapa da conversa', de: ROTULO_ETAPA[c.etapa] ?? c.etapa, para: ROTULO_ETAPA[a.etapa],
-          observacao: `Atualizado pela IA a partir da conversa: "${String(ev.etapa).slice(0, 200)}"`,
-        });
+        const { data: para } = await db.rpc('funil_mover_ia', { p_lead: c.lead_id, p_chave: a.etapa });
+        if (para) {
+          await db.from('lead_eventos').insert({
+            lead_id: c.lead_id, tipo: 'alteracao', campo: 'Etapa do funil', de: ROTULO_ETAPA[c.etapa] ?? c.etapa, para: String(para),
+            observacao: `Atualizado pela IA a partir da conversa: "${String(ev.etapa).slice(0, 200)}"`,
+          });
+        }
+      } else {
+        await db.from('conversas').update({ etapa: a.etapa }).eq('id', c.id).eq('etapa', c.etapa);
       }
     } else {
       await sugerir(db, c, 'etapa', `Mover para ${ROTULO_ETAPA[a.etapa]}`, { etapa: a.etapa });

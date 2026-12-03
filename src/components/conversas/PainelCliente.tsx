@@ -10,10 +10,12 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AgendarVisitaDialog } from '@/components/comercial/AgendarVisitaDialog';
+import { PerfilCliente } from '@/components/comercial/PerfilCliente';
 import { haQuanto, telefoneLegivel } from '@/lib/conversas/formato';
 import { ETAPAS, PAPEL_DONO, TIPO_ALERTA, type Sugestao } from '@/lib/conversas/tipos';
 import {
-  useAlertas, useArquivar, useAssumir, useConversa, useDecidirSugestao, useHistoricoDono, useMoverEtapa, useResolverAlerta, useSugestoes,
+  useAlertas, useArquivar, useAssumir, useConversa, useDecidirSugestao, useFunilConversa, useHistoricoDono, useMoverEtapa, useMoverFunil,
+  useResolverAlerta, useSugestoes,
 } from '@/hooks/conversas/dados';
 import { useAuth } from '@/hooks/useAuth';
 import { AvatarContato, Temperatura } from './pecas';
@@ -107,6 +109,8 @@ export function PainelCliente({ conversaId, equipe }: { conversaId: string; equi
   const assumir = useAssumir();
   const arquivar = useArquivar();
   const mover = useMoverEtapa();
+  const { data: funil } = useFunilConversa(conversaId);
+  const moverFunil = useMoverFunil();
   const resolver = useResolverAlerta();
   const [transferindo, setTransferindo] = useState(false);
   const [agendando, setAgendando] = useState(false);
@@ -162,6 +166,33 @@ export function PainelCliente({ conversaId, equipe }: { conversaId: string; equi
         </Button>
       </div>
 
+      {funil?.fase ? (
+        <div className="space-y-1.5">
+          <label htmlFor="etapa-conversa" className="text-[13px] font-semibold">
+            {funil.fase === 'kanban' ? 'Etapa no CRM (Kanban)' : 'Status do lead'}
+          </label>
+          <Select value={funil.etapa ?? undefined} disabled={!funil.pode_mover || moverFunil.isPending}
+            onValueChange={(v) => moverFunil.mutate({ id: conversaId, etapa: v })}>
+            <SelectTrigger id="etapa-conversa" className="h-12 font-semibold"><SelectValue /></SelectTrigger>
+            <SelectContent className="tema-memude rounded-2xl">
+              {funil.opcoes.map((o) => (
+                <SelectItem key={o.nome} value={o.nome} disabled={o.bloqueada && o.nome !== funil.etapa}>
+                  <span className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-primary" style={o.cor ? { backgroundColor: o.cor } : undefined} />
+                    {o.nome}{o.bloqueada ? ' (pelo botão VENDIDO no CRM)' : ''}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-[11px] text-muted-foreground">
+            Com {PAPEL_DONO[conv.dono_papel] ?? conv.dono_papel}{minha ? ' (você)' : ''}.{' '}
+            {funil.fase === 'kanban'
+              ? 'É o mesmo card do CRM: anda sozinho com a visita, a venda e a IA.'
+              : 'São as etapas da planilha de leads. Ao agendar a visita, o cliente passa para o funil do CRM.'}
+          </p>
+        </div>
+      ) : (
       <div className="space-y-1.5">
         <label htmlFor="etapa-conversa" className="text-[13px] font-semibold">Etapa</label>
         <Select value={conv.etapa} onValueChange={(v) => mover.mutate({ id: conversaId, etapa: v })}>
@@ -175,9 +206,10 @@ export function PainelCliente({ conversaId, equipe }: { conversaId: string; equi
           </SelectContent>
         </Select>
         <p className="text-[11px] text-muted-foreground">
-          Com {PAPEL_DONO[conv.dono_papel] ?? conv.dono_papel}{minha ? ' (você)' : ''}. Visita agendada e Visita realizada mudam sozinhas.
+          Com {PAPEL_DONO[conv.dono_papel] ?? conv.dono_papel}{minha ? ' (você)' : ''}. Vincule a conversa a um lead para usar o funil.
         </p>
       </div>
+      )}
 
       {meusAlertas.length > 0 && (
         <Secao titulo="Alertas" icone={AlarmClock}>
@@ -222,6 +254,14 @@ export function PainelCliente({ conversaId, equipe }: { conversaId: string; equi
           </div>
         ) : equipe ? <VincularLead conversaId={conversaId} /> : <p className="text-sm text-muted-foreground">Sem lead vinculado.</p>}
       </Secao>
+
+      {lead && (
+        <Secao titulo="Ficha do cliente" icone={ClipboardList}>
+          {/* A mesma ficha de Leads, CRM e visita: resumo da IA, perfil que a SDR passou, visitas com o retorno do corretor
+              e o resumo da IA do atendimento online, e (para a equipe) o histórico de negociação */}
+          <PerfilCliente leadId={lead.id} titulo="Resumo da conversa (IA)" comHistorico={equipe} abrirVisitas={equipe} />
+        </Secao>
+      )}
 
       {historico.length > 0 && (
         <Secao titulo="Quem atendeu" icone={History}>

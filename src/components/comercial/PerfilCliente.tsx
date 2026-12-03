@@ -6,7 +6,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Temperatura } from '@/components/conversas/pecas';
 import { formatarDataHora } from '@/lib/comercial/datas';
 import { cn } from '@/lib/utils';
-import { VisitasDoCliente } from './VisitasDoCliente';
+import { HistoricoLead } from './HistoricoLead';
+import { useFichaExtra, VisitasDoCliente } from './VisitasDoCliente';
 
 const CAMPOS: [string, string][] = [['renda', 'Renda'], ['entrada_fgts', 'Entrada/FGTS'], ['prazo', 'Prazo'], ['finalidade', 'Finalidade'], ['regiao', 'Região']];
 
@@ -32,11 +33,18 @@ export function usePerfilCliente(leadId: string | null | undefined) {
  * Perfil unificado do cliente (o mesmo em Leads, CRM e Agenda): o resumo da IA e, logo abaixo, todas as visitas
  * com o perfil que a SDR passou, como foi segundo o corretor, o retorno dele e o próximo passo.
  */
-export function PerfilCliente({ leadId, className, titulo = 'Perfil do cliente', comVisitas = true, aoAbrirVisita, visitaAtual }: {
+export function PerfilCliente({
+  leadId, className, titulo = 'Perfil do cliente', comVisitas = true, comHistorico = false, abrirVisitas = true, aoAbrirVisita, visitaAtual,
+}: {
   leadId: string | null | undefined; className?: string; titulo?: string; comVisitas?: boolean;
+  /** Mostra também o histórico de negociação (notas, mudanças de etapa e atividades). */
+  comHistorico?: boolean;
+  /** Clicar na visita abre o painel dela (só a equipe comercial). */
+  abrirVisitas?: boolean;
   aoAbrirVisita?: (visitaId: string) => void; visitaAtual?: string | null;
 }) {
   const { data: p, isLoading } = usePerfilCliente(leadId);
+  const { data: extra } = useFichaExtra(leadId);
   const navegar = useNavigate();
   if (!leadId) return null;
   const q = (p?.qualificacao ?? {}) as Record<string, unknown>;
@@ -70,13 +78,24 @@ export function PerfilCliente({ leadId, className, titulo = 'Perfil do cliente',
               ))}
             </div>
           )}
-          {p?.perfil_ia_em && <p className="mt-2 text-[11px] text-muted-foreground">Atualizado pela IA em {formatarDataHora(p.perfil_ia_em)}</p>}
+          {extra?.funil && (
+            <p className="mt-2.5 text-xs">
+              <span className="text-muted-foreground">{extra.funil.fase === 'kanban' ? 'Etapa no CRM:' : 'Status do lead:'}</span>{' '}
+              <strong>{extra.funil.etapa}</strong>
+            </p>
+          )}
+          {p?.perfil_ia_em && <p className="mt-2 text-[11px] text-muted-foreground">Resumo da conversa atualizado pela IA em {formatarDataHora(p.perfil_ia_em)}</p>}
         </>
       )}
     </section>
     {comVisitas && (
       <VisitasDoCliente leadId={leadId} destacar={visitaAtual}
-        aoAbrir={aoAbrirVisita ?? ((id) => navegar(`/hoje?visita=${id}`))} />
+        aoAbrir={abrirVisitas ? aoAbrirVisita ?? ((id) => navegar(`/hoje?visita=${id}`)) : undefined} />
+    )}
+    {comHistorico && (
+      <section className="rounded-xl border bg-card p-4" aria-label="Histórico de negociação">
+        <HistoricoLead leadId={leadId} />
+      </section>
     )}
     </div>
   );

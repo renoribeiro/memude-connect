@@ -51,10 +51,12 @@ export default function AjustesPage() {
 }
 
 const PESOS = [
-  { chave: 'conversao', rotulo: 'Conversão', ajuda: 'vendas ÷ visitas realizadas' },
   { chave: 'aderencia', rotulo: 'Aderência ao perfil', ajuda: 'empreendimento, construtora, bairro ou faixa' },
+  { chave: 'conversao', rotulo: 'Conversão', ajuda: 'vendas ÷ visitas realizadas' },
+  { chave: 'nota', rotulo: 'Nota do cliente', ajuda: 'média 0–5 que o cliente dá depois da visita (sem nota = 5)' },
+  { chave: 'construtoras', rotulo: 'Construtoras atendidas', ajuda: 'quanto mais construtoras já atendeu, maior' },
   { chave: 'aceite', rotulo: 'Aceite', ajuda: 'aceites ÷ convites respondidos' },
-  { chave: 'nota', rotulo: 'Nota do cliente', ajuda: 'média 1–5 do pós-visita' },
+  { chave: 'equilibrio', rotulo: 'Menos visitas', ajuda: 'quem recebeu menos visitas em 30 dias sobe' },
 ] as const;
 
 const PRAZOS = [
@@ -204,9 +206,10 @@ const MENSAGENS_AUTO: { chave: string; quando: string }[] = [
   { chave: 'msg2', quando: 'Ao agendar · "visita agendada com sucesso"' },
   { chave: 'msg3', quando: 'Corretor aceitou · apresenta o corretor' },
   { chave: 'msg3b', quando: 'Corretor aceitou · o corretor segue a conversa' },
-  { chave: 'd2_cliente', quando: '2 dias antes · lembrete' },
-  { chave: 'd1_cliente', quando: '1 dia antes · lembrete' },
-  { chave: 'd0_cliente', quando: 'No dia · lembrete' },
+  { chave: 'd3_cliente', quando: '3 dias antes, 10h · lembrete' },
+  { chave: 'd1_cliente', quando: 'Véspera, 10h · pede confirmação' },
+  { chave: 'd0_cliente', quando: 'No dia, horas antes · lembrete' },
+  { chave: 'm30_cliente', quando: '30 minutos antes · lembrete' },
   { chave: 'realizada_cliente', quando: 'Depois da visita · agradecimento' },
   { chave: 'noshow_cliente', quando: 'Cliente faltou · remarcar' },
 ];
@@ -231,6 +234,10 @@ function MensagensAutomaticas({ f, setF }: { f: Record<string, unknown>; setF: (
       <h2 className="text-sm font-semibold">Mensagens automáticas ao cliente</h2>
       <p className="mb-4 text-xs text-muted-foreground">
         Saem pelo número das Conversas, em nome de quem agendou, das 8h às 20h. O texto é o modelo de Mensagens com os dados da visita.
+      </p>
+      <p className="-mt-2 mb-4 text-xs text-muted-foreground">
+        O corretor recebe os lembretes no app (notificação): 5 dias antes, na véspera, 3 horas antes e 30 minutos antes.
+        Se o cliente responder que não pode ir, a SDR e o closer são avisados na hora.
       </p>
       <label htmlFor="mensagens_auto" className="flex cursor-pointer items-start gap-3 rounded-lg border p-3">
         <Switch id="mensagens_auto" checked={ligado} onCheckedChange={(c) => setF({ ...f, mensagens_auto: c })} className="mt-0.5" />

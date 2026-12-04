@@ -15,7 +15,7 @@ import { MOTIVOS_CANCELAMENTO, ROTULO_TAREFA } from '@/lib/comercial/constantes'
 import { formatarData, formatarDataHora, hojeISO, inicioVisita, relativo } from '@/lib/comercial/datas';
 import { SeletorCorretor, type CorretorEscolhido } from './SeletorCorretor';
 
-type Visita = {
+export type Visita = {
   id: string; status: string; data_visita: string; horario_visita: string; empreendimento_id: string | null;
   corretor_id: string | null; avaliacao_lead: number | null; comentarios_lead: string | null; feedback_corretor: string | null;
   proximo_passo: string | null; data_venda: string | null; tentativas_remarcar: number; ultima_tentativa_remarcar: string | null;

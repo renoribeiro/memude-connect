@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { VisitaModal } from "@/components/modals/VisitaModal";
 import { VisitaActions } from "@/components/actions/VisitaActions";
 import { VisitaDetails } from "@/components/modals/VisitaDetails";
+import { ReagendarDialog, type Visita as VisitaFluxo } from "@/components/comercial/AcoesVisita";
 import DashboardLayout from "@/components/layout/DashboardLayout";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
@@ -63,6 +64,8 @@ export default function Visitas() {
   const [detalheAberto, setDetalheAberto] = useState(false);
   const [visitaId, setVisitaId] = useState<string | undefined>();
   const [sincronizar, setSincronizar] = useState(false);
+  // Remarcar pelo fluxo da visita: cria a nova visita ligada e convida o corretor de novo
+  const [remarcando, setRemarcando] = useState<VisitaFluxo | null>(null);
   const [corretor, setCorretor] = useState<string>(TODOS);
 
   const ordenados = [...meses].sort();
@@ -216,12 +219,18 @@ export default function Visitas() {
                     deletedAt={v.deleted_at}
                     onEdit={() => { setVisitaId(v.id); setModalAberto(true); }}
                     onView={() => { setVisitaId(v.id); setDetalheAberto(true); }}
+                    onRemarcar={() => setRemarcando(v as unknown as VisitaFluxo)}
                   />
                 </li>
               ))}
             </ul>
           )}
         </section>
+
+        {remarcando && (
+          <ReagendarDialog aberto={!!remarcando} onOpenChange={(a) => { if (!a) setRemarcando(null); }} visita={remarcando}
+            onReagendada={() => setRemarcando(null)} />
+        )}
 
         <VisitaModal isOpen={modalAberto} onClose={() => { setModalAberto(false); setVisitaId(undefined); }} visitaId={visitaId} />
 

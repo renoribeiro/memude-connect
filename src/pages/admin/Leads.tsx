@@ -15,6 +15,7 @@ import LeadModal from "@/components/modals/LeadModal";
 import LeadStatusActions from "@/components/actions/LeadStatusActions";
 import LeadActions from "@/components/actions/LeadActions";
 import { useDebounce } from "@/hooks/use-debounce";
+import { parseLocalDate } from '@/utils/dateHelpers';
 import {
   Pagination,
   PaginationContent,
@@ -375,7 +376,7 @@ export default function Leads() {
                           <Calendar className="w-3 h-3" />
                           {lead.data_visita_solicitada ? (
                             <span>
-                              {format(new Date(lead.data_visita_solicitada), 'dd/MM/yyyy', { locale: ptBR })} às {lead.horario_visita_solicitada}
+                              {format(parseLocalDate(lead.data_visita_solicitada), 'dd/MM/yyyy', { locale: ptBR })} às {lead.horario_visita_solicitada}
                             </span>
                           ) : (
                             <span className="text-xs italic opacity-75">Sem visita agendada</span>

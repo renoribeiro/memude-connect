@@ -28,7 +28,7 @@ import { DashboardSkeleton } from "@/components/ui/loading-skeleton";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
-import { subDays, startOfMonth, endOfMonth } from "@/utils/dateHelpers";
+import { subDays, startOfMonth, endOfMonth, parseLocalDate } from "@/utils/dateHelpers";
 import { AdvancedCharts } from "@/components/charts/AdvancedCharts";
 import { ReportTemplateManager } from "@/components/reports/ReportTemplateManager";
 import { ReportBuilder } from "@/components/reports/ReportBuilder";
@@ -238,7 +238,7 @@ export default function Relatorios() {
       nota: c.nota_media || 0,
     })),
     visitsByMonth: visitasData.reduce((acc: any[], visita) => {
-      const month = format(new Date(visita.data_visita), 'MMM', { locale: ptBR });
+      const month = format(parseLocalDate(visita.data_visita), 'MMM', { locale: ptBR });
       const existing = acc.find(item => item.month === month);
 
       if (existing) {
@@ -319,7 +319,7 @@ export default function Relatorios() {
     filteredLeads = filteredLeads.filter(l => new Date(l.created_at) >= startDate);
 
     // 2. Filtrar visitas
-    const filteredVisitas = visitasData.filter(v => new Date(v.data_visita) >= startDate);
+    const filteredVisitas = visitasData.filter(v => parseLocalDate(v.data_visita) >= startDate);
 
     // 3. Filtrar vendas
     const filteredVendas = vendasData.filter(v => new Date(v.created_at) >= startDate);
@@ -376,7 +376,7 @@ export default function Relatorios() {
     }));
 
     const visitsByMonth = filteredVisitas.reduce((acc: any[], visita) => {
-      const month = format(new Date(visita.data_visita), 'MMM', { locale: ptBR });
+      const month = format(parseLocalDate(visita.data_visita), 'MMM', { locale: ptBR });
       const existing = acc.find(item => item.month === month);
 
       if (existing) {

@@ -382,6 +382,7 @@ export function useAcaoVisita() {
     },
     onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey: ['comercial'] });
+      qc.invalidateQueries({ queryKey: ['visitas'] }); // tela Visitas (lista do período)
       if (v.sucesso) toast.success(v.sucesso);
     },
     onError: (e) => toast.error(mensagemErro(e)),

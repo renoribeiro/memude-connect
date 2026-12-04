@@ -416,7 +416,7 @@ export default function LeadForm({ initialData, onSuccess, onCancel }: LeadFormP
                     setValue("data_visita_solicitada", newDate || null);
                   }}
                   initialFocus
-                  disabled={(date) => date < new Date()}
+                  disabled={(date) => { const hoje = new Date(); hoje.setHours(0, 0, 0, 0); return date < hoje; }}
                 />
               </PopoverContent>
             </Popover>

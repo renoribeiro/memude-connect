@@ -313,7 +313,7 @@ export function VisitaForm({
                 mode="single"
                 selected={selectedDate}
                 onSelect={handleDateSelect}
-                disabled={(date) => date < new Date()}
+                disabled={(date) => { const hoje = new Date(); hoje.setHours(0, 0, 0, 0); return date < hoje; }}
                 initialFocus
                 locale={ptBR}
               />

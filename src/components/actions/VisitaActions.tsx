@@ -17,6 +17,8 @@ interface VisitaActionsProps {
   leadId: string;
   onEdit: () => void;
   onView: () => void;
+  /** Remarcar pelo fluxo da visita (nova visita ligada e convite ao corretor). Sem isto, abre a edição. */
+  onRemarcar?: () => void;
   isCorretor?: boolean;
   deletedAt?: string | null;
 }
@@ -27,6 +29,7 @@ export function VisitaActions({
   leadId,
   onEdit,
   onView,
+  onRemarcar,
   isCorretor = false,
   deletedAt = null
 }: VisitaActionsProps) {
@@ -494,7 +497,7 @@ export function VisitaActions({
           variant="outline"
           size="sm"
           className="text-orange-600 border-orange-600 hover:bg-orange-50"
-          onClick={onEdit}
+          onClick={onRemarcar ?? onEdit}
         >
           <Calendar className="w-3 h-3 mr-1" />
           Remarcar

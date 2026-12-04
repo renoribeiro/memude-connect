@@ -5,7 +5,7 @@ import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
-import { normalizeTime } from '@/utils/dateHelpers';
+import { normalizeTime, parseLocalDate } from '@/utils/dateHelpers';
 import LeadModal from "./LeadModal";
 
 interface VisitaModalProps {
@@ -229,7 +229,7 @@ export function VisitaModal({ isOpen, onClose, visitaId, leadId, corretorId, isC
     lead_id: visita.lead_id,
     corretor_id: visita.corretor_id || undefined,
     empreendimento_id: visita.empreendimento_id || undefined,
-    data_visita: new Date(visita.data_visita),
+    data_visita: parseLocalDate(visita.data_visita),
     horario_visita: normalizeTime(visita.horario_visita),
     status: visita.status as 'agendada' | 'confirmada' | 'realizada' | 'cancelada' | 'reagendada',
     avaliacao_lead: visita.avaliacao_lead || undefined,
@@ -280,7 +280,7 @@ export function VisitaModal({ isOpen, onClose, visitaId, leadId, corretorId, isC
                   <ul className="mt-2 text-sm text-muted-foreground space-y-1">
                     {existingVisitas.map((v) => (
                       <li key={v.id}>
-                        • {v.status} - {new Date(v.data_visita).toLocaleDateString('pt-BR')} às {v.horario_visita}
+                        • {v.status} - {parseLocalDate(v.data_visita).toLocaleDateString('pt-BR')} às {v.horario_visita}
                       </li>
                     ))}
                   </ul>

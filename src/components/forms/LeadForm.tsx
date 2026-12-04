@@ -19,6 +19,7 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { parseLocalDate } from '@/utils/dateHelpers';
 import { z } from "zod";
 
 const leadSchema = z.object({
@@ -89,7 +90,7 @@ export default function LeadForm({ initialData, onSuccess, onCancel }: LeadFormP
     defaultValues: initialData ? {
       ...initialData,
       email: initialData.email || "",
-      data_visita_solicitada: initialData.data_visita_solicitada ? new Date(initialData.data_visita_solicitada) : undefined,
+      data_visita_solicitada: initialData.data_visita_solicitada ? parseLocalDate(initialData.data_visita_solicitada) : undefined,
       cadastrar_sem_visita: !initialData.data_visita_solicitada
     } : {
       origem: "website",

@@ -13,6 +13,7 @@ import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { useToast } from "@/hooks/use-toast";
 import { useDebounce } from "@/hooks/use-debounce";
+import { parseLocalDate } from '@/utils/dateHelpers';
 import { normalizePhoneNumber } from "@/utils/phoneHelpers";
 
 interface Lead {
@@ -277,7 +278,7 @@ export default function MeusLeads() {
                           <Calendar className="w-3 h-3" />
                           {lead.data_visita_solicitada ? (
                             <span>
-                              Visita: {format(new Date(lead.data_visita_solicitada), 'dd/MM/yyyy', { locale: ptBR })} às {lead.horario_visita_solicitada}
+                              Visita: {format(parseLocalDate(lead.data_visita_solicitada), 'dd/MM/yyyy', { locale: ptBR })} às {lead.horario_visita_solicitada}
                             </span>
                           ) : (
                             <span className="text-xs italic opacity-75">Sem visita agendada</span>

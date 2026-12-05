@@ -16,15 +16,16 @@ export function usePerfilCliente(leadId: string | null | undefined) {
   return useQuery({
     queryKey: ['comercial', 'perfil-cliente', leadId ?? ''],
     enabled: !!leadId,
+    retry: false,
+    // Pela função do banco: o corretor não lê a tabela leads (ela tem telefone e e-mail)
     queryFn: async () => {
-      const [lead, conversa] = await Promise.all([
-        supabase.from('leads').select('perfil_ia, perfil_falta, perfil_temperatura, perfil_ia_em, qualificacao, status_atendimento')
-          .eq('id', leadId!).maybeSingle(),
-        supabase.from('conversas').select('id').eq('lead_id', leadId!).order('ultima_mensagem_em', { ascending: false, nullsFirst: false })
-          .limit(1).maybeSingle(),
-      ]);
-      if (lead.error) throw lead.error;
-      return { ...lead.data, conversa_id: conversa.data?.id ?? null };
+      const chamar = supabase.rpc as unknown as (n: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: Error | null }>;
+      const { data, error } = await chamar('cliente_perfil', { p_lead: leadId });
+      if (error) throw error;
+      return data as {
+        perfil_ia: string | null; perfil_falta: string | null; perfil_temperatura: string | null; perfil_ia_em: string | null;
+        qualificacao: Record<string, unknown> | null; status_atendimento: string | null; conversa_id: string | null;
+      } | null;
     },
   });
 }

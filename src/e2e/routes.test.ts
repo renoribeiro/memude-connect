@@ -28,10 +28,14 @@ const ADMIN_ROUTES = [
 ];
 
 const CORRETOR_ROUTES = [
-  { path: '/meus-leads', component: 'MeusLeads', chunk: 'MeusLeads', file: 'pages/corretor/MeusLeads.tsx' },
   { path: '/minhas-comissoes', component: 'MinhasComissoes', chunk: 'MinhasComissoes', file: 'pages/corretor/MinhasComissoes.tsx' },
-  { path: '/minhas-visitas', component: 'MinhasVisitas', chunk: 'MinhasVisitas', file: 'pages/corretor/MinhasVisitas.tsx' },
   { path: '/perfil', component: 'Perfil', chunk: 'Perfil', file: 'pages/corretor/Perfil.tsx' },
+];
+
+// Portal antigo do corretor: redireciona para o app (/app), que não mostra o telefone do cliente
+const REDIRECIONADAS = [
+  { path: '/meus-leads', destino: '/app/clientes' },
+  { path: '/minhas-visitas', destino: '/app/agenda' },
 ];
 
 const PUBLIC_ROUTES = [
@@ -198,6 +202,13 @@ describe('Source File Verification', () => {
       expect(content).toContain(`<${route.component}`);
     }
   });
+
+  it('old broker pages redirect to the app', () => {
+    const content = readFileSync(join(ROOT, 'src', 'App.tsx'), 'utf-8');
+    for (const r of REDIRECIONADAS) {
+      expect(content).toContain(`<Route path="${r.path}" element={<Navigate to="${r.destino}" replace />} />`);
+    }
+  });
 });
 
 // ─────────────────────────────────────────────────────────────
@@ -208,8 +219,8 @@ describe('Route Completeness', () => {
     expect(ADMIN_ROUTES.length).toBe(14);
   });
 
-  it('has all 4 corretor routes', () => {
-    expect(CORRETOR_ROUTES.length).toBe(4);
+  it('has all 2 corretor routes', () => {
+    expect(CORRETOR_ROUTES.length).toBe(2);
   });
 
   it('has all 2 public routes', () => {
@@ -221,8 +232,8 @@ describe('Route Completeness', () => {
     expect(CORE_ROUTES[0].path).toBe('/');
   });
 
-  it('total route count is 21', () => {
-    expect(ALL_ROUTES.length).toBe(21);
+  it('total route count is 19', () => {
+    expect(ALL_ROUTES.length).toBe(19);
   });
 
   it('no duplicate route paths', () => {

@@ -29,8 +29,6 @@ const Analytics = lazy(() => import("./pages/admin/Analytics"));
 const Monitoring = lazy(() => import("./pages/admin/Monitoring"));
 const AIAgents = lazy(() => import("./pages/admin/AIAgents"));
 const CRM = lazy(() => import("./pages/admin/CRM"));
-const MeusLeads = lazy(() => import("./pages/corretor/MeusLeads"));
-const MinhasVisitas = lazy(() => import("./pages/corretor/MinhasVisitas"));
 const MinhasComissoes = lazy(() => import("./pages/corretor/MinhasComissoes"));
 const Perfil = lazy(() => import("./pages/corretor/Perfil"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -187,16 +185,9 @@ const App = () => (
                 } />
 
                 {/* Corretor Routes */}
-                <Route path="/meus-leads" element={
-                  <ProtectedRoute requireCorretor>
-                    <MeusLeads />
-                  </ProtectedRoute>
-                } />
-                <Route path="/minhas-visitas" element={
-                  <ProtectedRoute requireCorretor>
-                    <MinhasVisitas />
-                  </ProtectedRoute>
-                } />
+                {/* Portal antigo do corretor: tudo isso agora fica no app (/app), que não mostra o telefone do cliente */}
+                <Route path="/meus-leads" element={<Navigate to="/app/clientes" replace />} />
+                <Route path="/minhas-visitas" element={<Navigate to="/app/agenda" replace />} />
                 <Route path="/minhas-comissoes" element={
                   <ProtectedRoute requireCorretor>
                     <MinhasComissoes />

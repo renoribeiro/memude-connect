@@ -122,9 +122,12 @@ export function useMensagens(conversaId: string | null, limite = 120) {
   return consulta;
 }
 
-// O corretor não recebe o telefone do cliente (nem o identificador do WhatsApp, que contém o número)
-const SEL_EQUIPE = '*, conv_numeros(nome, status), leads(id, nome, status_atendimento, qualificacao, empreendimento_id, fonte, observacoes, empreendimentos(nome))' as const;
-const SEL_CORRETOR = 'id, numero_id, lead_id, nome_contato, dono_id, dono_papel, etapa, funil_etapa, funil_fase, ultima_mensagem_em, ultima_previa, ultima_direcao, aguardando_desde, resumo_ia, temperatura, ia_pendente_desde, ia_analisada_em, arquivada, criada_em, ia_falta, foto_url, foto_em, arquivada_em, conv_numeros(nome, status), leads(id, nome, status_atendimento, qualificacao, empreendimento_id, fonte, observacoes, empreendimentos(nome))';
+// O telefone e o jid do cliente não saem do banco pela API (permissão por coluna): a equipe lê por conversa_telefone,
+// o corretor nunca. O corretor também não lê a tabela leads: o resumo do lead vem de conversa_lead_resumo (sem telefone).
+const COLUNAS_CONVERSA = 'id, numero_id, lead_id, nome_contato, dono_id, dono_papel, etapa, funil_etapa, funil_fase, ultima_mensagem_em, ultima_previa, ultima_direcao, aguardando_desde, resumo_ia, temperatura, ia_pendente_desde, ia_analisada_em, arquivada, criada_em, ia_falta, foto_url, foto_em, arquivada_em, conv_numeros(nome, status)';
+const SEL_EQUIPE = `${COLUNAS_CONVERSA}, leads(id, nome, status_atendimento, qualificacao, empreendimento_id, fonte, observacoes, empreendimentos(nome))` as const;
+type LeadResumo = { id: string; nome: string; status_atendimento: string | null; qualificacao: unknown; empreendimento_id: string | null;
+  fonte: string | null; observacoes: string | null; empreendimentos: { nome: string } | null };
 
 export function useConversa(conversaId: string | null, conferirCada?: number) {
   const { isComercial } = useAuth();
@@ -135,10 +138,16 @@ export function useConversa(conversaId: string | null, conferirCada?: number) {
     refetchInterval: conferirCada,
     queryFn: async () => {
       const { data, error } = await supabase.from('conversas')
-        .select((isComercial ? SEL_EQUIPE : SEL_CORRETOR) as typeof SEL_EQUIPE)
+        .select((isComercial ? SEL_EQUIPE : COLUNAS_CONVERSA) as typeof SEL_EQUIPE)
         .eq('id', conversaId!).maybeSingle();
       if (error) throw error;
-      return data;
+      if (!data) return null;
+      if (isComercial) {
+        const tel = await rpc('conversa_telefone', { p_conversa: conversaId });
+        return { ...data, telefone: (tel as string | null) ?? '' };
+      }
+      const lead = await rpc('conversa_lead_resumo', { p_conversa: conversaId });
+      return { ...data, leads: (lead as LeadResumo | null) ?? null, telefone: '' };
     },
   });
 }

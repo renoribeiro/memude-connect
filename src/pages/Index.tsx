@@ -18,8 +18,8 @@ const Index = ({ semRedirecionar = false }: { semRedirecionar?: boolean }) => {
     return <Navigate to="/auth" replace />;
   }
 
-  // Corretor abre direto no app (conversas, cliente novo, agenda); o portal antigo segue em /dashboard
-  if (!semRedirecionar && isCorretor && !isComercial) {
+  // Corretor usa só o app (conversas, cliente novo, agenda): o painel antigo mostrava o telefone dos clientes
+  if (isCorretor && !isComercial) {
     return <Navigate to="/app" replace />;
   }
 

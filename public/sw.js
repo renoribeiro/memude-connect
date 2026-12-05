@@ -39,7 +39,10 @@ self.addEventListener('push', (e) => {
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const destino = new URL((e.notification.data && e.notification.data.url) || '/', self.location.origin).href;
+  // Só caminhos do próprio app ("/app/..."): nunca outro site ("//site" ou "https://...")
+  const pedido = (e.notification.data && e.notification.data.url) || '/';
+  const caminho = typeof pedido === 'string' && pedido.startsWith('/') && !pedido.startsWith('//') ? pedido : '/';
+  const destino = new URL(caminho, self.location.origin).href;
   e.waitUntil((async () => {
     const janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const minha = janelas.find((c) => new URL(c.url).origin === self.location.origin);

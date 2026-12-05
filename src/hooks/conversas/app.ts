@@ -29,20 +29,27 @@ export function useConcluirAtividade() {
   });
 }
 
-/** Visitas do corretor de hoje até daqui 7 dias (a RLS só devolve as dele). */
+/** Visita do corretor como o app precisa (vem de corretor_minhas_visitas: só as dele, com o nome do cliente). */
+export interface VisitaApp {
+  id: string; data_visita: string; horario_visita: string; status: string; online?: boolean | null;
+  local_nome?: string | null; meeting_address?: string | null; meeting_neighborhood?: string | null; lead_id: string | null;
+  leads: { nome: string | null } | null; empreendimentos: { nome: string | null; imagem_url: string | null } | null;
+}
+
+async function minhasVisitas(de: string, ate: string, status: string[], semResultado = false): Promise<VisitaApp[]> {
+  const { data, error } = await (supabase.rpc as unknown as (n: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: Error | null }>)(
+    'corretor_minhas_visitas', { p_de: de, p_ate: ate, p_status: status, p_sem_resultado: semResultado });
+  if (error) throw error;
+  return (data ?? []) as VisitaApp[];
+}
+
+/** Visitas do corretor de hoje até daqui 7 dias (só as dele, mesmo para quem também é da equipe). */
 export function useMinhasVisitas() {
   return useQuery({
     queryKey: ['conversas', 'minhas-visitas'],
     // A SDR pode remarcar ou cancelar a qualquer momento, e a virada do dia muda o "hoje"
     refetchInterval: 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase.from('visitas')
-        .select('id, data_visita, horario_visita, status, online, local_nome, meeting_address, meeting_neighborhood, lead_id, leads(nome), empreendimentos(nome, imagem_url)')
-        .is('deleted_at', null).gte('data_visita', hojeISO()).lte('data_visita', daquiDiasISO(7))
-        .in('status', ['agendada', 'confirmada', 'aguardando_corretor']).order('data_visita').order('horario_visita');
-      if (error) throw error;
-      return data ?? [];
-    },
+    queryFn: () => minhasVisitas(hojeISO(), daquiDiasISO(7), ['agendada', 'confirmada', 'aguardando_corretor']),
   });
 }
 export type MinhaVisita = NonNullable<ReturnType<typeof useMinhasVisitas>['data']>[number];
@@ -78,16 +85,12 @@ export function useVisitasParaContar() {
     queryKey: ['conversas', 'visitas-para-contar'],
     refetchInterval: 5 * 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase.from('visitas')
-        .select('id, data_visita, horario_visita, status, lead_id, leads(nome), empreendimentos(nome, imagem_url)')
-        .is('deleted_at', null).is('resultado_cliente', null)
-        .gte('data_visita', daquiDiasISO(-7)).lte('data_visita', hojeISO())
-        .in('status', ['agendada', 'confirmada', 'realizada'])
-        .order('data_visita', { ascending: false }).order('horario_visita', { ascending: false });
-      if (error) throw error;
+      const lista = await minhasVisitas(daquiDiasISO(-7), hojeISO(), ['agendada', 'confirmada', 'realizada'], true);
       const agora = Date.now();
-      // Só depois do horário marcado (com 30 min de folga, como o banco exige)
-      return (data ?? []).filter((v) => new Date(`${v.data_visita}T${String(v.horario_visita).slice(0, 5)}:00-03:00`).getTime() - 30 * 60_000 <= agora);
+      // Só depois que a visita começou (antes disso não há o que contar); mais recentes primeiro
+      return lista
+        .filter((v) => new Date(`${v.data_visita}T${String(v.horario_visita).slice(0, 5)}:00-03:00`).getTime() <= agora)
+        .reverse();
     },
   });
 }

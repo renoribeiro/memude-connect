@@ -11,6 +11,9 @@ import { BUCKET, evo, evolution, extensao, MAX_MIDIA } from '../_shared/conversa
 
 const TIPOS = ['texto', 'imagem', 'video', 'audio', 'documento'];
 const uuidOk = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
+// Arquivos aceitos (o mesmo que o WhatsApp abre)
+const MIME_OK = new RegExp('^(image/(jpeg|png|webp|gif|heic)|video/(mp4|3gpp|quicktime|webm)|audio/(ogg|mpeg|mp4|aac|webm|wav|x-m4a)|text/plain|' +
+  'application/(pdf|zip|msword|vnd[.]ms-excel|vnd[.]ms-powerpoint|vnd[.]openxmlformats-officedocument[.][a-z.]+))(;.*)?$', 'i');
 
 interface Preparo { instancia: string; jid: string; telefone: string; autor_id: string; autor_nome: string | null; assinatura: string | null }
 interface Pedido {
@@ -80,6 +83,18 @@ async function citada(servico: SupabaseClient, conversaId: string, id?: string) 
   return { quotedWa: data?.wa_id ?? null, quotedTexto: data?.texto ?? null, id: data?.id ?? null };
 }
 
+/**
+ * Confere no banco se o usuário pode responder (conversa_preparar_envio) e completa com o telefone e o jid do cliente
+ * lidos aqui, com a chave do servidor: o número do cliente nunca vai para o navegador do corretor.
+ */
+async function preparar(servico: SupabaseClient, u: { cliente: SupabaseClient }, conversaId: string): Promise<Preparo> {
+  const { data: prep, error } = await u.cliente.rpc('conversa_preparar_envio', { p_conversa: conversaId });
+  if (error) throw error;
+  const { data: contato, error: e2 } = await servico.from('conversas').select('telefone, jid').eq('id', conversaId).single();
+  if (e2) throw e2;
+  return { ...(prep as Preparo), telefone: contato.telefone, jid: contato.jid };
+}
+
 async function enviar(servico: SupabaseClient, u: { id: string; cliente: SupabaseClient }, b: Pedido) {
   if (!uuidOk(b.conversa_id)) throw new ErroHttp(400, 'Conversa inválida');
   const tipo = b.tipo ?? 'texto';
@@ -87,15 +102,14 @@ async function enviar(servico: SupabaseClient, u: { id: string; cliente: Supabas
   const texto = typeof b.texto === 'string' ? b.texto.trim().slice(0, 4000) : '';
   if (tipo === 'texto' && !texto) throw new ErroHttp(400, 'Escreva a mensagem');
 
-  const { data: prep, error } = await u.cliente.rpc('conversa_preparar_envio', { p_conversa: b.conversa_id });
-  if (error) throw error;
-  const p = prep as Preparo;
+  const p = await preparar(servico, u, b.conversa_id);
 
   let midia: string | null = null;
   if (tipo !== 'texto') {
     const origem = String(b.midia_path ?? '');
     if (!origem.startsWith(`saida/${u.id}/`) || origem.includes('..')) throw new ErroHttp(400, 'Arquivo inválido');
     if (Number(b.midia_bytes ?? 0) > MAX_MIDIA) throw new ErroHttp(413, 'Arquivo maior que 25 MB');
+    if (!MIME_OK.test(String(b.midia_mime ?? ''))) throw new ErroHttp(400, 'Tipo de arquivo não aceito. Envie foto, vídeo, áudio, PDF ou documento do Office.');
     midia = `${b.conversa_id}/${crypto.randomUUID()}.${extensao(b.midia_mime, b.midia_nome)}`;
     const mv = await servico.storage.from(BUCKET).move(origem, midia);
     if (mv.error) throw new ErroHttp(400, 'Arquivo não encontrado. Anexe de novo.');
@@ -127,13 +141,12 @@ async function reenviar(servico: SupabaseClient, u: { id: string; cliente: Supab
   const { data: m } = await servico.from('mensagens').select('id, conversa_id, tipo, texto, midia_path, midia_nome, midia_mime, status, direcao, responde_a')
     .eq('id', b.mensagem_id).maybeSingle();
   if (!m || m.direcao !== 'saida' || m.status !== 'erro') throw new ErroHttp(400, 'Esta mensagem não precisa ser reenviada');
-  const { data: prep, error } = await u.cliente.rpc('conversa_preparar_envio', { p_conversa: m.conversa_id });
-  if (error) throw error;
+  const prep = await preparar(servico, u, m.conversa_id);
   await servico.from('mensagens').update({ status: 'pendente', erro: null }).eq('id', m.id);
   const q = await citada(servico, m.conversa_id, m.responde_a ?? undefined);
   try {
-    const waId = await despachar(servico, prep as Preparo, { ...m, quotedWa: q.quotedWa, quotedTexto: q.quotedTexto },
-      m.tipo === 'audio' ? null : (prep as Preparo).assinatura);
+    const waId = await despachar(servico, prep, { ...m, quotedWa: q.quotedWa, quotedTexto: q.quotedTexto },
+      m.tipo === 'audio' ? null : prep.assinatura);
     return { mensagem_id: m.id, wa_id: waId, status: 'enviada' };
   } catch (err) {
     await falhou(servico, m.id, err);
@@ -143,9 +156,8 @@ async function reenviar(servico: SupabaseClient, u: { id: string; cliente: Supab
 
 async function marcarLida(servico: SupabaseClient, u: { id: string; cliente: SupabaseClient }, b: Pedido) {
   if (!uuidOk(b.conversa_id)) throw new ErroHttp(400, 'Conversa inválida');
-  const { data: prep, error } = await u.cliente.rpc('conversa_preparar_envio', { p_conversa: b.conversa_id });
-  if (error) return { ok: false }; // sem permissão de responder ou número fora do ar: não marca
-  const p = prep as Preparo;
+  let p: Preparo;
+  try { p = await preparar(servico, u, b.conversa_id); } catch { return { ok: false }; } // sem permissão ou número fora do ar: não marca
   const { data: msgs } = await servico.from('mensagens').select('wa_id').eq('conversa_id', b.conversa_id).eq('direcao', 'entrada')
     .not('wa_id', 'is', null).gte('criado_em', new Date(Date.now() - 3 * 86_400_000).toISOString())
     .order('criado_em', { ascending: false }).limit(15);

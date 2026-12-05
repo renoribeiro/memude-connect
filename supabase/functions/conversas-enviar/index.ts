@@ -13,7 +13,7 @@ const TIPOS = ['texto', 'imagem', 'video', 'audio', 'documento'];
 const uuidOk = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v);
 // Arquivos aceitos (o mesmo que o WhatsApp abre)
 const MIME_OK = new RegExp('^(image/(jpeg|png|webp|gif|heic)|video/(mp4|3gpp|quicktime|webm)|audio/(ogg|mpeg|mp4|aac|webm|wav|x-m4a)|text/plain|' +
-  'application/(pdf|zip|msword|vnd\.ms-excel|vnd\.ms-powerpoint|vnd\.openxmlformats-officedocument\.[a-z.]+))(;.*)?$', 'i');
+  'application/(pdf|zip|msword|vnd[.]ms-excel|vnd[.]ms-powerpoint|vnd[.]openxmlformats-officedocument[.][a-z.]+))(;.*)?$', 'i');
 
 interface Preparo { instancia: string; jid: string; telefone: string; autor_id: string; autor_nome: string | null; assinatura: string | null }
 interface Pedido {

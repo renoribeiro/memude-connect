@@ -98,6 +98,9 @@ export type VisitaParaContar = NonNullable<ReturnType<typeof useVisitasParaConta
 
 export type ResultadoVisita = 'vai_comprar' | 'pensando' | 'nao_gostou' | 'quer_outros' | 'no_show' | 'desistiu';
 
+const CHAVE_PARA_CONTAR = ['conversas', 'visitas-para-contar'] as const;
+const CHAVE_MINHAS_VISITAS = ['conversas', 'minhas-visitas'] as const;
+
 export function useRegistrarVisita() {
   const qc = useQueryClient();
   return useMutation({
@@ -108,10 +111,56 @@ export function useRegistrarVisita() {
       if (error) throw error;
       return data as { volta_para_sdr?: boolean };
     },
+    // A visita some da tela na hora: a gaveta fecha e não dá para enviar duas vezes
+    onMutate: async ({ visita }) => {
+      await Promise.all([qc.cancelQueries({ queryKey: CHAVE_PARA_CONTAR }), qc.cancelQueries({ queryKey: CHAVE_MINHAS_VISITAS })]);
+      const antes = {
+        paraContar: qc.getQueryData<VisitaParaContar[]>(CHAVE_PARA_CONTAR),
+        minhas: qc.getQueryData<MinhaVisita[]>(CHAVE_MINHAS_VISITAS),
+      };
+      qc.setQueryData<VisitaParaContar[]>(CHAVE_PARA_CONTAR, (a) => a?.filter((v) => v.id !== visita));
+      qc.setQueryData<MinhaVisita[]>(CHAVE_MINHAS_VISITAS, (a) => a?.filter((v) => v.id !== visita));
+      return antes;
+    },
     onSuccess: (r) => {
-      qc.invalidateQueries({ queryKey: cc.raiz });
       toast.success(r?.volta_para_sdr ? 'Obrigado! A equipe da MeMude assume o cliente daqui.' : 'Obrigado! O cliente continua com você.');
     },
+    onError: (e, _v, antes) => {
+      if (antes) {
+        qc.setQueryData(CHAVE_PARA_CONTAR, antes.paraContar);
+        qc.setQueryData(CHAVE_MINHAS_VISITAS, antes.minhas);
+      }
+      toast.error(mensagemErro(e));
+    },
+    onSettled: () => {
+      // Só o que muda com o retorno da visita (não recarrega mídias nem mensagens)
+      for (const chave of [CHAVE_PARA_CONTAR, CHAVE_MINHAS_VISITAS, cc.clientes, cc.atividades, ['conversas', 'lista'], ['conversas', 'uma']]) {
+        qc.invalidateQueries({ queryKey: chave });
+      }
+    },
+  });
+}
+
+/**
+ * "Foi remarcada / não aconteceu ainda": avisa a equipe pelo mesmo canal do "Pedir ajuda"
+ * (alerta no Connect + notificação para o closer), com o cliente e a data da visita.
+ */
+export function useAvisarVisitaNaoAconteceu() {
+  return useMutation({
+    mutationFn: async ({ visita, resumo }: { visita: Pick<VisitaParaContar, 'id' | 'lead_id'>; resumo: string }) => {
+      let conversa: string | null = null;
+      if (visita.lead_id) {
+        const { data } = await supabase.from('conversas').select('id').eq('lead_id', visita.lead_id).limit(1).maybeSingle();
+        conversa = data?.id ?? null;
+      }
+      const { error } = await supabase.rpc('corretor_pedir_ajuda', {
+        p_assunto: 'duvida',
+        p_texto: `Visita remarcada ou que ainda não aconteceu: ${resumo}. Por favor, ajustem a agenda.`.slice(0, 600),
+        p_conversa: conversa, p_urgente: false,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => toast.success('A equipe foi avisada e vai ajustar a visita.'),
     onError: (e) => toast.error(mensagemErro(e)),
   });
 }

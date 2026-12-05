@@ -7,16 +7,21 @@ import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
 import { cc } from '@/hooks/conversas/dados';
 import { useAgora } from '@/hooks/conversas/useAgora';
+import { FUSO, instanteFortaleza } from '@/lib/conversas/agenda';
 import { tocarAviso } from '@/lib/conversas/push';
 import { mensagemErro } from '@/lib/conversas/servidor';
 import type { Convite } from '@/lib/conversas/tipos';
+import { prazoDoChamado } from './Chamado';
 import { Simbolo } from './Marca';
 
 const dataLonga = (d: string, h: string) => {
-  const dt = new Date(`${d}T${h.slice(0, 5)}:00-03:00`);
-  const dia = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza', weekday: 'long', day: '2-digit', month: 'long' }).format(dt);
+  const dia = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, weekday: 'long', day: '2-digit', month: 'long' }).format(instanteFortaleza(d, h));
   return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} às ${h.slice(0, 5)}`;
 };
+
+const NAO_DISPONIVEL = 'Este cliente não está mais disponível: a SDR passou o convite para outro corretor.';
+// Convite que já não existe (respondido, expirado ou passado para outro corretor)
+const conviteSumiu = (e: unknown) => ['P0002', '22023'].includes(String((e as { code?: string })?.code ?? ''));
 
 /** Ícone da lista do convite: quadrado rosa-claro com ícone rosa (padrão do cartão "Material de vendas"). */
 function Item({ icone: Icone }: { icone: typeof Clock }) {
@@ -24,10 +29,12 @@ function Item({ icone: Icone }: { icone: typeof Clock }) {
 }
 
 /** Tela cheia "Cliente novo": aceitar ou recusar antes do prazo (estilo app de corrida). */
-export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto }: {
+export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto, aoMudarVisivel }: {
   convites: Convite[]; aoAceitar: (conversaId: string | null) => void;
   /** Convite aberto de propósito (pela tela Hoje ou pela notificação), mesmo com o prazo esgotado. */
   abrirId?: string | null; aoFecharAberto?: () => void;
+  /** Avisa quando a tela do chamado aparece/some (as gavetas do app esperam por baixo, sem perder o que foi digitado). */
+  aoMudarVisivel?: (visivel: boolean) => void;
 }) {
   const qc = useQueryClient();
   const agora = useAgora(1000);
@@ -52,10 +59,18 @@ export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto }: {
       avisados.current.add(c.convite_id);
       // Convite reaberto depois do prazo (pela Agenda) não toca de novo
       if (new Date(c.prazo_em).getTime() > Date.now()) tocarAviso(true);
-      // Fecha menus/gavetas abertos (Radix/Vaul bloqueiam toques fora deles) e leva o foco para "Aceitar"
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     }
   }, [c]);
+  // O convite que estava na tela sumiu da lista sem a pessoa responder (a SDR passou para outro corretor)
+  const respondidos = useRef(new Set<string>());
+  const naTela = useRef<string | null>(null);
+  useEffect(() => {
+    const antes = naTela.current;
+    naTela.current = c?.convite_id ?? null;
+    if (antes && antes !== c?.convite_id && !respondidos.current.has(antes) && !convites.some((x) => x.convite_id === antes)) {
+      toast(NAO_DISPONIVEL);
+    }
+  }, [c?.convite_id, convites]);
   // Foco no aviso (não no botão): uma tecla Enter/Espaço que a pessoa já vinha digitando não aceita sem querer.
   // Vale também quando o convite é reaberto pela tela Hoje.
   useEffect(() => {
@@ -72,15 +87,18 @@ export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto }: {
     fundo.forEach((el) => el.setAttribute('inert', ''));
     return () => fundo.forEach((el) => el.removeAttribute('inert'));
   }, [aberto]);
+  useEffect(() => { aoMudarVisivel?.(aberto); }, [aberto, aoMudarVisivel]);
   useEffect(() => { setRecusando(false); setMotivo(''); setMudo(false); }, [c?.convite_id]);
 
+  const tirarDaLista = (id: string) => qc.setQueryData<Convite[]>(cc.convites, (a) => (a ?? []).filter((x) => x.convite_id !== id));
   const responder = useMutation({
-    mutationFn: async (aceitar: boolean) => {
-      const convite = c!;
+    // O convite vai junto no pedido: se a lista mudar no meio (tempo real), a resposta continua sendo para ele
+    mutationFn: async ({ aceitar, convite }: { aceitar: boolean; convite: Convite }) => {
       const { error } = await supabase.rpc('corretor_responder_convite', { p_convite: convite.convite_id, p_aceitar: aceitar, p_observacao: motivo.trim() || null });
       if (error) throw error;
       // Some da tela na hora (não dá para responder duas vezes)
-      qc.setQueryData<Convite[]>(cc.convites, (a) => (a ?? []).filter((x) => x.convite_id !== convite.convite_id));
+      respondidos.current.add(convite.convite_id);
+      tirarDaLista(convite.convite_id);
       if (!aceitar) return { aceitar, conversaId: null as string | null, aviso: null as string | null };
       // Abre (ou cria) a conversa com o cliente pelo número da MeMude
       const { data: visita } = await supabase.from('visitas').select('lead_id').eq('id', convite.visita_id).maybeSingle();
@@ -89,7 +107,11 @@ export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto }: {
       return { aceitar, conversaId: e2 ? null : String(conversaId), aviso: e2 ? mensagemErro(e2) : null };
     },
     onSuccess: ({ aceitar, conversaId, aviso }) => {
-      qc.invalidateQueries({ queryKey: cc.raiz });
+      // Só o que muda com a resposta: convites, visitas da agenda e (ao aceitar) a lista de conversas e clientes
+      const chaves = aceitar
+        ? [cc.convites, ['conversas', 'minhas-visitas'], ['conversas', 'lista'], ['conversas', 'por-lead'], cc.clientes]
+        : [cc.convites];
+      for (const chave of chaves) qc.invalidateQueries({ queryKey: chave });
       aoFecharAberto?.();
       if (aceitar) {
         navigator.vibrate?.(60);
@@ -100,7 +122,18 @@ export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto }: {
         toast('Convite recusado. A SDR escolhe outro corretor.');
       }
     },
-    onError: (e) => { toast.error(mensagemErro(e)); qc.invalidateQueries({ queryKey: cc.convites }); },
+    onError: (e, { convite }) => {
+      if (conviteSumiu(e)) {
+        // Não existe mais: sai da tela com uma explicação em vez do erro técnico
+        respondidos.current.add(convite.convite_id);
+        tirarDaLista(convite.convite_id);
+        aoFecharAberto?.();
+        toast(NAO_DISPONIVEL);
+      } else {
+        toast.error(mensagemErro(e));
+      }
+      qc.invalidateQueries({ queryKey: cc.convites });
+    },
   });
 
   // Toca como chamada: a cada 3 s no primeiro meio minuto, depois a cada 20 s, até responder, silenciar ou o prazo acabar
@@ -119,17 +152,13 @@ export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto }: {
   }, [tocando, c?.convite_id]);
 
   if (!c) return null;
-  const total = Math.max(1, new Date(c.prazo_em).getTime() - new Date(c.enviado_em).getTime());
-  const resta = Math.max(0, new Date(c.prazo_em).getTime() - agora);
-  const pct = resta / total;
-  const min = Math.floor(resta / 60_000);
-  const seg = Math.floor((resta % 60_000) / 1000);
-  const esgotado = resta === 0;
+  const { fracao: pct, texto: restaTexto, esgotado } = prazoDoChamado(c, agora);
   const R = 46;
   const C = 2 * Math.PI * R;
 
   return (
-    <div ref={tela} tabIndex={-1} role="alertdialog" aria-modal="true" aria-labelledby="convite-titulo"
+    // O toque aqui não chega às gavetas que ficaram abertas por baixo (elas fechariam e perderiam o que foi digitado)
+    <div ref={tela} tabIndex={-1} role="alertdialog" aria-modal="true" aria-labelledby="convite-titulo" onPointerDown={(e) => e.stopPropagation()}
       className="pointer-events-auto fixed inset-0 z-[60] flex flex-col bg-mm-roxo text-white outline-none animate-in fade-in duration-300">
       <div className="flex items-center gap-2.5 px-5 pt-[max(1rem,env(safe-area-inset-top))]">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white" aria-hidden><Simbolo className="h-6" /></span>
@@ -165,7 +194,7 @@ export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto }: {
               <span className="px-2 text-xs font-bold leading-tight">Ainda pode aceitar</span>
             ) : (
               <>
-                <span className="text-3xl font-extrabold tabular-nums">{min}:{String(seg).padStart(2, '0')}</span>
+                <span className="text-3xl font-extrabold tabular-nums">{restaTexto}</span>
                 <span className="text-[11px] font-bold uppercase tracking-wide text-mm-sobre-roxo">para aceitar</span>
               </>
             )}
@@ -190,7 +219,7 @@ export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto }: {
             <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={200} autoFocus placeholder="Por que não pode? (ex.: já tenho visita nesse horário)" className="text-base" />
             <div className="flex gap-2">
               <Button variant="ghost" className="flex-1" onClick={() => setRecusando(false)}><X className="h-4 w-4" /> Voltar</Button>
-              <Button variant="acao" className="flex-1" disabled={responder.isPending} onClick={() => responder.mutate(false)}>
+              <Button variant="acao" className="flex-1" disabled={responder.isPending} onClick={() => responder.mutate({ aceitar: false, convite: c })}>
                 {responder.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Recusar
               </Button>
             </div>
@@ -198,7 +227,7 @@ export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto }: {
         ) : (
           <>
             {/* Dois botões grandes, fáceis de tocar com uma mão */}
-            <Button size="lg" variant="acao" disabled={responder.isPending} onClick={() => responder.mutate(true)}
+            <Button size="lg" variant="acao" disabled={responder.isPending} onClick={() => responder.mutate({ aceitar: true, convite: c })}
               className="h-16 w-full rounded-full text-xl font-extrabold active:scale-[0.98]">
               {responder.isPending ? <Loader2 className="h-6 w-6 animate-spin" /> : 'Aceitar'}
             </Button>

@@ -11,12 +11,22 @@ export function registrarServiceWorker() {
   return navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => null);
 }
 
+const PRAZO_PUSH_MS = 15_000;
+const ERRO_PRAZO = 'O celular demorou para ativar as notificações. Confira a internet e tente de novo.';
+
+/** Falha em vez de girar para sempre (ex.: service worker que não registrou nunca fica "ready"). */
+function comPrazo<T>(promessa: Promise<T>, ms = PRAZO_PUSH_MS, mensagem = ERRO_PRAZO): Promise<T> {
+  let t: ReturnType<typeof setTimeout>;
+  const prazo = new Promise<never>((_, rejeitar) => { t = setTimeout(() => rejeitar(new Error(mensagem)), ms); });
+  return Promise.race([promessa, prazo]).finally(() => clearTimeout(t));
+}
+
 export async function estadoPush(): Promise<EstadoPush> {
   // No iPhone o push só existe com o app instalado na tela de início
   if (ehIOS() && !instalado()) return 'instalar';
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'indisponivel';
   if (Notification.permission === 'denied') return 'negado';
-  const reg = await navigator.serviceWorker.getRegistration('/');
+  const reg = await comPrazo(navigator.serviceWorker.getRegistration('/'));
   const sub = await reg?.pushManager.getSubscription();
   return sub && Notification.permission === 'granted' ? 'ativo' : 'inativo';
 }
@@ -30,11 +40,12 @@ function chaveParaBytes(b64: string): Uint8Array {
 export async function ativarPush(): Promise<void> {
   const permissao = await Notification.requestPermission();
   if (permissao !== 'granted') throw new Error('Para receber avisos de cliente novo, permita as notificações no navegador.');
-  await registrarServiceWorker();
-  const reg = await navigator.serviceWorker.ready;
-  const { chave } = await chamarFuncao<{ chave: string }>('conversas-push', undefined, 'GET');
+  const registro = await comPrazo(registrarServiceWorker());
+  if (!registro) throw new Error('Não foi possível preparar as notificações neste navegador. Feche e abra o app e tente de novo.');
+  const reg = await comPrazo(navigator.serviceWorker.ready);
+  const { chave } = await comPrazo(chamarFuncao<{ chave: string }>('conversas-push', undefined, 'GET'));
   let sub = await reg.pushManager.getSubscription();
-  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveParaBytes(chave) });
+  if (!sub) sub = await comPrazo(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveParaBytes(chave) }));
   const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
   const { error } = await supabase.rpc('push_inscrever', {
     p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_user_agent: navigator.userAgent.slice(0, 300),
@@ -77,9 +88,10 @@ function obterAudio(): AudioContext | null {
   } catch { return null; }
 }
 if (typeof window !== 'undefined') {
-  const destravar = () => { obterAudio(); window.removeEventListener('pointerdown', destravar); window.removeEventListener('keydown', destravar); };
-  window.addEventListener('pointerdown', destravar);
-  window.addEventListener('keydown', destravar);
+  // Na captura: vale mesmo quando o toque é numa tela que não deixa o evento subir (ex.: o chamado de cliente novo)
+  const destravar = () => { obterAudio(); window.removeEventListener('pointerdown', destravar, true); window.removeEventListener('keydown', destravar, true); };
+  window.addEventListener('pointerdown', destravar, true);
+  window.addEventListener('keydown', destravar, true);
 }
 
 /** Bipe curto (sem arquivo de áudio): avisa mensagem nova com o app aberto; forte = chamado de cliente novo. */

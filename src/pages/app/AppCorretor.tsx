@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { CalendarDays, CircleUserRound, House, Loader2, MessagesSquare, Users } from 'lucide-react';
 import { useTheme } from 'next-themes';
@@ -8,20 +8,22 @@ import { useConvites } from '@/hooks/conversas/useConvites';
 import { useMensagensDoServiceWorker } from '@/hooks/conversas/usePush';
 import { ConviteNovo } from '@/components/app/ConviteNovo';
 import { BotaoAjuda, PedirAjuda } from '@/components/app/PedirAjuda';
-import { ComoFoiVisita } from '@/components/app/ComoFoiVisita';
-import { useVisitasParaContar } from '@/hooks/conversas/app';
+import { RetornoDaVisita } from '@/components/app/RetornoDaVisita';
+import type { VisitaParaContar } from '@/hooks/conversas/app';
 import { useTelaLarga } from '@/hooks/useTelaLarga';
 import { MenuLateral } from '@/components/app/MenuLateral';
+import { lazyComRecarga } from '@/lib/recarregarVersao';
 import type { ConversaItem } from '@/lib/conversas/tipos';
 import AppInicio from './AppInicio';
 
-const AppConversas = lazy(() => import('./AppConversas'));
-const AppChat = lazy(() => import('./AppChat'));
-const AppAgenda = lazy(() => import('./AppAgenda'));
-const AppClientes = lazy(() => import('./AppClientes'));
-const AppImoveis = lazy(() => import('./AppImoveis'));
-const AppPerfil = lazy(() => import('./AppPerfil'));
-const AppComissoes = lazy(() => import('./AppComissoes'));
+// Telas sob demanda; se um deploy novo apagou o arquivo antigo, a página recarrega em vez de quebrar
+const AppConversas = lazyComRecarga(() => import('./AppConversas'));
+const AppChat = lazyComRecarga(() => import('./AppChat'));
+const AppAgenda = lazyComRecarga(() => import('./AppAgenda'));
+const AppClientes = lazyComRecarga(() => import('./AppClientes'));
+const AppImoveis = lazyComRecarga(() => import('./AppImoveis'));
+const AppPerfil = lazyComRecarga(() => import('./AppPerfil'));
+const AppComissoes = lazyComRecarga(() => import('./AppComissoes'));
 
 // Mesmas cinco abas do app MeMude Corretor, adaptadas ao atendimento
 const ABAS = [
@@ -70,15 +72,13 @@ export default function AppCorretor() {
   useMensagensDoServiceWorker();
 
   const [ajuda, setAjuda] = useState(false);
+  // Com o chamado de cliente novo na tela, as gavetas do app esperam (sem perder o que foi digitado) e voltam depois
+  const [conviteNaTela, setConviteNaTela] = useState(false);
   const larga = useTelaLarga();
   const rotaConversas = pathname.startsWith('/app/conversas') || noChat;
-  // Retorno obrigatório: 1 hora depois do horário da visita, o app pede o retorno e só fecha quando o corretor envia
-  const { data: paraContar = [] } = useVisitasParaContar();
-  const [agora, setAgora] = useState(() => Date.now());
-  useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 60_000); return () => clearInterval(t); }, []);
-  const cobrar = [...paraContar]
-    .filter((v) => new Date(`${v.data_visita}T${String(v.horario_visita).slice(0, 5)}:00-03:00`).getTime() + 60 * 60_000 <= agora)
-    .sort((a, b) => `${a.data_visita}${a.horario_visita}`.localeCompare(`${b.data_visita}${b.horario_visita}`))[0] ?? null;
+  // "Como foi a visita?": uma gaveta só no app inteiro (o "Contar" do Início e a cobrança 1 hora depois da visita)
+  const [contando, setContando] = useState<VisitaParaContar | null>(null);
+  const fecharContando = useCallback(() => setContando(null), []);
   const naoLidas = conversas.reduce((s, c) => s + (c.nao_lidas > 0 ? 1 : 0), 0);
   const lista = { conversas, carregando, erro, tentar: () => { refetch(); } };
 
@@ -117,10 +117,12 @@ export default function AppCorretor() {
     <div className="tema-memude relative flex h-[100dvh] overflow-hidden bg-background text-foreground md:max-lg:sombra-elevada md:max-lg:mx-auto md:max-lg:max-w-[480px] md:max-lg:border-x md:max-lg:border-mm-borda-suave">
       {larga && <MenuLateral abas={ABAS} naoLidas={naoLidas} aoPedirAjuda={() => setAjuda(true)} />}
       <div className="relative flex min-w-0 flex-1 flex-col">
+      <RetornoDaVisita contando={contando} aoFecharContando={fecharContando} noChat={noChat} aoPedirAjuda={() => setAjuda(true)}
+        pausado={conviteNaTela || ajuda} />
       <main data-sob-convite className={cn('flex min-h-0 flex-1 flex-col', larga && !rotaConversas && 'mx-auto w-full max-w-4xl')}>
         <Suspense fallback={<Carregando />}>
           <Routes>
-            <Route index element={<AppInicio {...lista} />} />
+            <Route index element={<AppInicio {...lista} aoContar={setContando} />} />
             <Route path="conversas" element={larga ? <ConversasDuasColunas {...lista} /> : <AppConversas {...lista} />} />
             <Route path="c/:id" element={larga ? <ConversasDuasColunas {...lista} /> : <AppChat />} />
             <Route path="agenda" element={<AppAgenda />} />
@@ -140,8 +142,7 @@ export default function AppCorretor() {
       {!noChat && !larga && (
         <BotaoAjuda aoTocar={() => setAjuda(true)} className="absolute bottom-[calc(80px+env(safe-area-inset-bottom))] right-4 z-30" />
       )}
-      <PedirAjuda aberto={ajuda} aoFechar={() => setAjuda(false)} />
-      <ComoFoiVisita visita={cobrar} aberto={!!cobrar && !convites.length && !conviteAberto && !ajuda} aoFechar={() => undefined} obrigatorio />
+      <PedirAjuda aberto={ajuda && !conviteNaTela} aoFechar={() => setAjuda(false)} />
 
       {!noChat && !larga && (
         <nav data-sob-convite className="grid shrink-0 grid-cols-5 border-t border-mm-borda-suave bg-card pb-[env(safe-area-inset-bottom)]" aria-label="Navegação do app">
@@ -167,7 +168,8 @@ export default function AppCorretor() {
 
       </div>
 
-      <ConviteNovo convites={convites} abrirId={conviteAberto} aoFecharAberto={() => setConviteAberto(null)} aoAceitar={(id) => navigate(id ? `/app/c/${id}` : '/app/agenda')} />
+      <ConviteNovo convites={convites} abrirId={conviteAberto} aoFecharAberto={() => setConviteAberto(null)} aoAceitar={(id) => navigate(id ? `/app/c/${id}` : '/app/agenda')}
+        aoMudarVisivel={setConviteNaTela} />
     </div>
   );
 }

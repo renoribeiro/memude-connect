@@ -5,11 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from '@/components/ui/drawer';
 import { useCriarLembrete } from '@/hooks/conversas/app';
-import { hojeISO } from '@/lib/conversas/agenda';
+import { hojeISO, instanteFortaleza } from '@/lib/conversas/agenda';
 
 const SUGESTOES = ['Ligar para o cliente', 'Enviar simulação', 'Mandar outras opções de imóvel', 'Cobrar documentação', 'Confirmar visita'];
 
-const instante = (diaISO: string, hhmm: string) => new Date(`${diaISO}T${hhmm}:00-03:00`);
+const instante = (diaISO: string, hhmm: string) => new Date(instanteFortaleza(diaISO, hhmm));
 const somarDias = (iso: string, n: number) => {
   const [a, m, d] = iso.split('-').map(Number);
   const x = new Date(Date.UTC(a, m - 1, d + n));

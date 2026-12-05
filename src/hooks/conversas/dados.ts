@@ -23,32 +23,49 @@ export const cc = {
 
 // ===== Tempo real =====
 
+/** Id da linha que mudou (evento de tempo real), para atualizar só aquela conversa. */
+const idDoEvento = (p: { new?: unknown; old?: unknown }, campo: string) =>
+  ((p.new as Record<string, unknown> | null)?.[campo] ?? (p.old as Record<string, unknown> | null)?.[campo]) as string | undefined;
+
 /** Mantém listas, sugestões e alertas atualizados (um canal só por tela, com agrupamento de eventos). */
 export function useTempoRealConversas(ativo = true) {
   const qc = useQueryClient();
+  const { user, isComercial } = useAuth();
+  const uid = user?.id;
   useEffect(() => {
-    if (!ativo) return;
+    // Corretor: só as conversas dele (a equipe acompanha todas)
+    if (!ativo || (!isComercial && !uid)) return;
     let espera: ReturnType<typeof setTimeout> | null = null;
-    const pendentes = new Set<string>();
-    const agendar = (chave: string) => {
-      pendentes.add(chave);
+    const pendentes = new Map<string, readonly unknown[]>();
+    const agendar = (chave: readonly unknown[]) => {
+      pendentes.set(JSON.stringify(chave), chave);
       if (espera) return;
       espera = setTimeout(() => {
         espera = null;
-        for (const k of pendentes) qc.invalidateQueries({ queryKey: ['conversas', k] });
+        for (const k of pendentes.values()) qc.invalidateQueries({ queryKey: k });
         pendentes.clear();
       }, 400);
     };
+    const doCorretor = isComercial ? {} : { filter: `dono_id=eq.${uid}` };
     const canal = supabase.channel(`conversas-geral-${Math.random().toString(36).slice(2)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversas' }, () => { agendar('lista'); agendar('clientes'); agendar('uma'); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'ia_sugestoes' }, () => agendar('sugestoes'))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conv_alertas' }, () => agendar('alertas'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversas', ...doCorretor }, (p) => {
+        agendar(['conversas', 'lista']);
+        agendar(cc.clientes);
+        // Só a conversa que mudou (não recarrega as outras abertas)
+        const id = idDoEvento(p, 'id');
+        agendar(id ? ['conversas', 'uma', id] : ['conversas', 'uma']);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ia_sugestoes' }, (p) => {
+        const id = idDoEvento(p, 'conversa_id');
+        agendar(id ? cc.sugestoes(id) : ['conversas', 'sugestoes']);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'conv_alertas' }, () => agendar(cc.alertas))
       .subscribe();
     return () => {
       if (espera) clearTimeout(espera);
       supabase.removeChannel(canal);
     };
-  }, [ativo, qc]);
+  }, [ativo, qc, isComercial, uid]);
 }
 
 function mesclar(qc: QueryClient, conversaId: string, nova: Mensagem) {
@@ -75,6 +92,9 @@ function mesclar(qc: QueryClient, conversaId: string, nova: Mensagem) {
 
 // ===== Lista e mensagens =====
 
+/** A lista traz as conversas mais recentes até este limite (a tela avisa quando chega nele). */
+export const LIMITE_LISTA = 300;
+
 export function useListaConversas(filtro: Filtro, busca: string, ativo = true) {
   return useQuery({
     queryKey: cc.lista(filtro, busca),
@@ -83,7 +103,7 @@ export function useListaConversas(filtro: Filtro, busca: string, ativo = true) {
     // O tempo real já atualiza a lista a cada mudança; isto é só a conferência de segurança (economiza tráfego)
     refetchInterval: 5 * 60_000,
     queryFn: async (): Promise<ConversaItem[]> => {
-      const { data, error } = await supabase.rpc('conversas_listar', { p_filtro: filtro, p_busca: busca || null, p_limite: 300 });
+      const { data, error } = await supabase.rpc('conversas_listar', { p_filtro: filtro, p_busca: busca || null, p_limite: LIMITE_LISTA });
       if (error) throw error;
       return data ?? [];
     },
@@ -93,10 +113,23 @@ export function useListaConversas(filtro: Filtro, busca: string, ativo = true) {
 /** Mensagens da conversa com tempo real; `limite` cresce com "carregar anteriores". */
 export function useMensagens(conversaId: string | null, limite = 120) {
   const qc = useQueryClient();
+  const buscarAnteriores = useRef(false);
   const consulta = useQuery({
     queryKey: cc.msgs(conversaId ?? '-'),
     enabled: !!conversaId,
     queryFn: async (): Promise<MensagemLocal[]> => {
+      const anteriores = buscarAnteriores.current;
+      buscarAnteriores.current = false;
+      const atual = qc.getQueryData<MensagemLocal[]>(cc.msgs(conversaId!)) ?? [];
+      const maisAntiga = atual.find((m) => !m.local);
+      const confirmadas = atual.filter((m) => !m.local).length;
+      // "Carregar anteriores": busca só o trecho antes da mensagem mais antiga já na tela (não baixa a conversa de novo)
+      if (anteriores && maisAntiga && confirmadas < limite) {
+        const { data, error } = await supabase.from('mensagens').select('*').eq('conversa_id', conversaId!)
+          .lt('criado_em', maisAntiga.criado_em).order('criado_em', { ascending: false }).limit(limite - confirmadas);
+        if (error) throw error;
+        return [...((data ?? []).reverse() as MensagemLocal[]), ...atual];
+      }
       const { data, error } = await supabase.from('mensagens').select('*').eq('conversa_id', conversaId!)
         .order('criado_em', { ascending: false }).limit(limite);
       if (error) throw error;
@@ -108,7 +141,11 @@ export function useMensagens(conversaId: string | null, limite = 120) {
     },
   });
   const { refetch } = consulta;
-  useEffect(() => { if (limite > 120) refetch(); }, [limite, refetch]);
+  useEffect(() => {
+    if (limite <= 120) return;
+    buscarAnteriores.current = true;
+    refetch();
+  }, [limite, refetch]);
 
   useEffect(() => {
     if (!conversaId) return;
@@ -234,13 +271,21 @@ export function useMarcarLida() {
 
 // ===== Ações da conversa =====
 
-function useAcao<A>(fn: (a: A) => Promise<unknown>, sucesso?: string | ((a: A) => string)) {
+// O que muda com uma ação na conversa (dono, etapa, funil, lead). Mídias, mensagens e números não são recarregados.
+const CHAVES_DA_CONVERSA = ['lista', 'uma', 'clientes', 'funil', 'donos', 'alertas', 'por-lead', 'minhas-visitas'] as const;
+
+/** Recarrega só as consultas `['conversas', <chave>, ...]` indicadas (em vez de tudo que começa com 'conversas'). */
+function invalidarConversas(qc: QueryClient, chaves: readonly string[]) {
+  return qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === cc.raiz[0] && chaves.includes(String(q.queryKey[1])) });
+}
+
+function useAcao<A>(fn: (a: A) => Promise<unknown>, sucesso?: string | ((a: A) => string), chaves: readonly string[] = CHAVES_DA_CONVERSA) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSuccess: (_d, a) => {
       if (sucesso) toast.success(typeof sucesso === 'function' ? sucesso(a) : sucesso);
-      qc.invalidateQueries({ queryKey: cc.raiz });
+      invalidarConversas(qc, chaves);
     },
     onError: (e) => toast.error(mensagemErro(e)),
   });
@@ -312,7 +357,7 @@ export function useDecidirSugestao() {
     },
     onSuccess: (_d, a) => {
       if (a.aceitar) toast.success('Feito! Ficou registrado no Connect.');
-      qc.invalidateQueries({ queryKey: cc.raiz });
+      invalidarConversas(qc, ['sugestoes', ...CHAVES_DA_CONVERSA]);
       qc.invalidateQueries({ queryKey: ['comercial'] });
     },
     onError: (e) => toast.error(mensagemErro(e)),
@@ -348,7 +393,7 @@ export function useAlertas(ativo = true) {
   });
 }
 
-export const useResolverAlerta = () => useAcao((id: string) => rpc('conv_alerta_resolver', { p_alerta: id }));
+export const useResolverAlerta = () => useAcao((id: string) => rpc('conv_alerta_resolver', { p_alerta: id }), undefined, ['alertas']);
 
 // ===== Respostas rápidas =====
 
@@ -368,8 +413,9 @@ export const useSalvarResposta = () => useAcao(
   (a: { id?: string | null; atalho: string; titulo: string; texto: string; equipe: boolean }) =>
     rpc('resposta_rapida_salvar', { p_id: a.id ?? null, p_atalho: a.atalho, p_titulo: a.titulo, p_texto: a.texto, p_equipe: a.equipe }),
   'Resposta rápida salva',
+  ['respostas'],
 );
-export const useExcluirResposta = () => useAcao((id: string) => rpc('resposta_rapida_excluir', { p_id: id }), 'Resposta rápida excluída');
+export const useExcluirResposta = () => useAcao((id: string) => rpc('resposta_rapida_excluir', { p_id: id }), 'Resposta rápida excluída', ['respostas']);
 
 // ===== Números (admin) =====
 
@@ -432,8 +478,11 @@ export function useMidiaUrl(path: string | null | undefined, guardar = false) {
   return useQuery({
     queryKey: ['conversas', 'midia', path, guardar],
     enabled: !!path,
-    staleTime: guardar ? Infinity : 50 * 60_000,
-    gcTime: guardar ? Infinity : 55 * 60_000,
+    // Guardadas: o endereço local pode ser descartado da memória (limite de itens), então confere ao montar
+    // (é barato: vem da memória ou do cache do aparelho) e sai do cache do React Query depois de 10 min sem uso
+    staleTime: guardar ? 0 : 50 * 60_000,
+    gcTime: guardar ? 10 * 60_000 : 55 * 60_000,
+    refetchOnWindowFocus: !guardar,
     queryFn: () => (guardar ? midiaGuardada(path!) : linkAssinado(path!)),
   });
 }

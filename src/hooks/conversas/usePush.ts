@@ -8,6 +8,8 @@ import { mensagemErro } from '@/lib/conversas/servidor';
 export function usePush() {
   const [estado, setEstado] = useState<EstadoPush>('carregando');
   const [ocupado, setOcupado] = useState(false);
+  /** Última falha ao ativar (fica na tela até a próxima tentativa). */
+  const [erro, setErro] = useState<string | null>(null);
   const atualizar = useCallback(() => {
     estadoPush().then((e) => {
       setEstado(e);
@@ -18,10 +20,12 @@ export function usePush() {
 
   const ativar = async () => {
     setOcupado(true);
+    setErro(null);
     try {
       await ativarPush();
       toast.success('Notificações ativadas neste aparelho');
     } catch (e) {
+      setErro(mensagemErro(e));
       toast.error(mensagemErro(e));
     } finally {
       setOcupado(false);
@@ -33,12 +37,14 @@ export function usePush() {
     try {
       await desativarPush();
       toast.success('Notificações desativadas neste aparelho');
+    } catch (e) {
+      toast.error(mensagemErro(e));
     } finally {
       setOcupado(false);
       atualizar();
     }
   };
-  return { estado, ocupado, ativar, desativar };
+  return { estado, ocupado, erro, ativar, desativar };
 }
 
 /** Ouve o service worker: toca o som com o app aberto e abre a tela certa ao tocar na notificação. */

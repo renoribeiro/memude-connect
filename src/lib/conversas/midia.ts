@@ -12,11 +12,28 @@ export async function linkAssinado(path: string) {
 const CACHE_MIDIA = 'memude-midia-v1';
 const MAX_GUARDAR = 8 * 1024 * 1024;
 const MAX_ITENS = 400;
+// Endereços locais (blob:) abertos na memória: só os 30 usados por último; os mais antigos são liberados
+const MAX_EM_MEMORIA = 30;
 const emMemoria = new Map<string, string>();
+
+function lembrar(path: string, url: string): string {
+  const ja = emMemoria.get(path);
+  // Duas telas pediram a mesma mídia ao mesmo tempo: fica um endereço só
+  if (ja && ja !== url) URL.revokeObjectURL(url);
+  const final = ja ?? url;
+  emMemoria.delete(path);
+  emMemoria.set(path, final);
+  while (emMemoria.size > MAX_EM_MEMORIA) {
+    const [antigo, endereco] = emMemoria.entries().next().value as [string, string];
+    emMemoria.delete(antigo);
+    URL.revokeObjectURL(endereco);
+  }
+  return final;
+}
 
 export async function midiaGuardada(path: string): Promise<string> {
   const ja = emMemoria.get(path);
-  if (ja) return ja;
+  if (ja) return lembrar(path, ja);
   if (typeof caches === 'undefined') return linkAssinado(path);
   const chave = `${location.origin}/__midia/${encodeURIComponent(path)}`;
   let cache: Cache;
@@ -33,9 +50,7 @@ export async function midiaGuardada(path: string): Promise<string> {
     }
     resp = new Response(blob);
   }
-  const url = URL.createObjectURL(await resp.blob());
-  emMemoria.set(path, url);
-  return url;
+  return lembrar(path, URL.createObjectURL(await resp.blob()));
 }
 
 /** Apaga as mídias guardadas no aparelho (ao sair da conta ou trocar de pessoa). */

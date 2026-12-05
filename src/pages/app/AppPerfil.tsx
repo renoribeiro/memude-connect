@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, BellOff, Building2, CalendarSync, ChevronRight, Download, LifeBuoy, LogOut, Share, ShieldCheck, Wallet, Zap } from 'lucide-react';
+import { BookOpen, Bell, BellOff, Building2, CalendarSync, ChevronRight, Download, LifeBuoy, LogOut, Share, ShieldCheck, Wallet, Zap } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -95,6 +95,11 @@ export default function AppPerfil() {
             <span className="flex-1"><span className="block text-[15px] font-bold">Imóveis da MeMude</span><span className="text-[13px] text-muted-foreground">Catálogo para mandar aos clientes</span></span>
             <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden />
           </Link>
+          <a href="/manual-do-corretor.pdf" target="_blank" rel="noopener noreferrer" className={linha}>
+            <BookOpen className="h-5 w-5 text-primary" aria-hidden />
+            <span className="flex-1"><span className="block text-[15px] font-bold">Manual do corretor</span><span className="text-[13px] text-muted-foreground">Como usar o app, passo a passo (PDF)</span></span>
+            <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden />
+          </a>
         </section>
 
         <Secao titulo="Meu desempenho" extra="últimos 30 dias">

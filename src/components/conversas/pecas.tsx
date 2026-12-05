@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, Check, CheckCheck, Clock, Flame, Snowflake, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { haQuanto, minutosEsperando, nivelEspera } from '@/lib/conversas/formato';
 import { ETAPA, rotuloEtapaCorretor, type Etapa } from '@/lib/conversas/tipos';
+import { ehFotoPrivada, fotoClienteGuardada } from '@/lib/conversas/midia';
 
 /** Iniciais do nome (até 2 letras); sem nome, nada (aparece o ícone de pessoa). */
 const iniciais = (nome: string | null | undefined) =>
@@ -13,13 +14,22 @@ export function AvatarContato({ nome, foto, tamanho = 'md', className }: {
 }) {
   const t = { sm: 'h-8 w-8 text-[11px]', md: 'h-11 w-11 text-[13px]', lg: 'h-12 w-12 text-[15px]', xl: 'h-20 w-20 text-[26px]' }[tamanho];
   const [falhou, setFalhou] = useState<string | null>(null);
-  const usarFoto = !!foto && falhou !== foto;
+  // Foto do cliente fica no armazenamento privado: o caminho vira um link temporário
+  const [aberta, setAberta] = useState<{ de: string; src: string } | null>(null);
+  useEffect(() => {
+    if (!ehFotoPrivada(foto)) return;
+    let vivo = true;
+    fotoClienteGuardada(foto).then((src) => { if (vivo) setAberta({ de: foto, src }); }).catch(() => { if (vivo) setFalhou(foto); });
+    return () => { vivo = false; };
+  }, [foto]);
+  const src = ehFotoPrivada(foto) ? (aberta?.de === foto ? aberta.src : null) : foto;
+  const usarFoto = !!src && falhou !== foto;
   const letras = iniciais(nome);
   // Foto real (WhatsApp do cliente ou a que o corretor enviou); sem foto, as iniciais sobre lilás (nada de adivinhar o rosto)
   return (
     <span aria-hidden className={cn('inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full bg-mm-lilas font-extrabold text-primary', t, className)}>
       {usarFoto
-        ? <img src={foto} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFalhou(foto)} className="h-full w-full object-cover" />
+        ? <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFalhou(foto ?? null)} className="h-full w-full object-cover" />
         : letras || <PessoaNeutra />}
     </span>
   );

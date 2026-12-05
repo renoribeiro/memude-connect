@@ -1,6 +1,8 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, MessagesSquare, Sparkles } from 'lucide-react';
+import { ArrowRight, MessagesSquare } from 'lucide-react';
+import { RotuloIA } from '@/components/conversas/pecas';
+import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Temperatura } from '@/components/conversas/pecas';
@@ -46,6 +48,7 @@ export function PerfilCliente({
 }) {
   const { data: p, isLoading } = usePerfilCliente(leadId);
   const { data: extra } = useFichaExtra(leadId);
+  const { isComercial } = useAuth();
   const navegar = useNavigate();
   if (!leadId) return null;
   const q = (p?.qualificacao ?? {}) as Record<string, unknown>;
@@ -55,7 +58,7 @@ export function PerfilCliente({
     <div className={cn('space-y-3', className)}>
     <section className="rounded-xl border bg-card p-4" aria-label={titulo}>
       <div className="mb-2 flex items-center gap-2">
-        <h3 className="flex items-center gap-1.5 text-sm font-semibold"><Sparkles className="h-4 w-4 text-primary" aria-hidden /> {titulo}</h3>
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold"><RotuloIA /> {titulo}</h3>
         {p?.perfil_temperatura && <Temperatura valor={p.perfil_temperatura} comRotulo />}
         {p?.conversa_id && (
           <Link to={`/conversas?c=${p.conversa_id}`} className="ml-auto inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
@@ -81,7 +84,7 @@ export function PerfilCliente({
           )}
           {extra?.funil && (
             <p className="mt-2.5 text-xs">
-              <span className="text-muted-foreground">{extra.funil.fase === 'kanban' ? 'Etapa no CRM:' : 'Status do lead:'}</span>{' '}
+              <span className="text-muted-foreground">{!isComercial ? 'Etapa:' : extra.funil.fase === 'kanban' ? 'Etapa no CRM:' : 'Status do lead:'}</span>{' '}
               <strong>{extra.funil.etapa}</strong>
             </p>
           )}

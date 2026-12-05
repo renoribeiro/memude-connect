@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { Handshake, HelpCircle, LifeBuoy, Loader2, MessageCircleQuestion, Send } from 'lucide-react';
+import { Handshake, LifeBuoy, Loader2, MessageCircleQuestion, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,7 @@ const ASSUNTOS: { valor: Assunto; titulo: string; texto: string; icone: typeof H
   { valor: 'duvida', titulo: 'Tirar uma dúvida', texto: 'Qualquer outra coisa', icone: MessageCircleQuestion },
 ];
 
-/** Gaveta "Pedir ajuda": avisa o closer (alerta no Connect + notificação no celular dele). */
+/** Gaveta "Pedir ajuda": avisa a equipe da MeMude (alerta no Connect + notificação no celular de quem atende). */
 export function PedirAjuda({ aberto, aoFechar, conversaId }: { aberto: boolean; aoFechar: () => void; conversaId?: string | null }) {
   const { data: conversas = [] } = useListaConversas('minhas', '');
   const [assunto, setAssunto] = useState<Assunto | null>(null);
@@ -38,7 +38,7 @@ export function PedirAjuda({ aberto, aoFechar, conversaId }: { aberto: boolean; 
       });
       if (error) throw error;
     },
-    onSuccess: () => { toast.success('Pedido enviado. O closer foi avisado e vai falar com você.'); fechar(); },
+    onSuccess: () => { toast.success('Pedido enviado. A equipe da MeMude foi avisada e vai falar com você.'); fechar(); },
     onError: (e) => toast.error(mensagemErro(e)),
   });
 
@@ -46,8 +46,8 @@ export function PedirAjuda({ aberto, aoFechar, conversaId }: { aberto: boolean; 
     <Drawer open={aberto} onOpenChange={(o) => !o && fechar()}>
       <DrawerContent className="tema-memude max-h-[92dvh] bg-card">
         <div className="overflow-y-auto px-5 pb-6 pt-2">
-          <DrawerTitle className="text-xl">Pedir ajuda ao closer</DrawerTitle>
-          <DrawerDescription className="mt-1 text-[14px]">O closer da MeMude recebe na hora e fala com você.</DrawerDescription>
+          <DrawerTitle className="text-[18px] font-extrabold">Pedir ajuda à equipe</DrawerTitle>
+          <DrawerDescription className="mt-1 text-[15px]">A equipe da MeMude recebe na hora e fala com você.</DrawerDescription>
 
           <fieldset className="mt-4 space-y-2">
             <legend className="mb-2 text-[13px] font-bold text-muted-foreground">Com o que você precisa de ajuda?</legend>
@@ -55,7 +55,7 @@ export function PedirAjuda({ aberto, aoFechar, conversaId }: { aberto: boolean; 
               <button key={a.valor} type="button" onClick={() => setAssunto(a.valor)} aria-pressed={assunto === a.valor}
                 className={cn('flex w-full items-center gap-3 rounded-2xl border-2 p-3.5 text-left transition active:scale-[0.99]',
                   assunto === a.valor ? 'border-primary bg-mm-lilas' : 'border-mm-borda-suave bg-card')}>
-                <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', assunto === a.valor ? 'bg-primary text-white' : 'bg-muted text-primary')}>
+                <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', assunto === a.valor ? 'bg-primary text-primary-foreground' : 'bg-muted text-primary')}>
                   <a.icone className="h-5 w-5" aria-hidden />
                 </span>
                 <span className="min-w-0">
@@ -69,7 +69,7 @@ export function PedirAjuda({ aberto, aoFechar, conversaId }: { aberto: boolean; 
           <label className="mt-4 block">
             <span className="mb-1.5 block text-[13px] font-bold text-muted-foreground">Sobre qual cliente? (opcional)</span>
             <select value={cliente} onChange={(e) => setCliente(e.target.value)}
-              className="h-12 w-full rounded-xl border border-mm-campo bg-card px-3 text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              className="h-12 w-full rounded-[14px] border border-mm-campo bg-card px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               <option value="">Nenhum em especial</option>
               {conversas.map((c) => <option key={c.id} value={c.id}>{nomeDaConversa(c)}</option>)}
             </select>
@@ -84,12 +84,12 @@ export function PedirAjuda({ aberto, aoFechar, conversaId }: { aberto: boolean; 
           <label className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-muted p-3.5">
             <span>
               <span className="block text-[15px] font-bold">Estou com o cliente agora</span>
-              <span className="block text-[13px] text-muted-foreground">O closer vê como urgente</span>
+              <span className="block text-[13px] text-muted-foreground">A equipe vê como urgente</span>
             </span>
             <Switch checked={agora} onCheckedChange={setAgora} aria-label="Estou com o cliente agora" />
           </label>
 
-          <Button variant="acao" className="mt-5 h-14 w-full text-[16px]" disabled={!assunto || enviar.isPending} onClick={() => enviar.mutate()}>
+          <Button variant="acao" className="mt-5 h-14 w-full text-[15px]" disabled={!assunto || enviar.isPending} onClick={() => enviar.mutate()}>
             {enviar.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />} Pedir ajuda
           </Button>
         </div>
@@ -98,13 +98,3 @@ export function PedirAjuda({ aberto, aoFechar, conversaId }: { aberto: boolean; 
   );
 }
 
-/** Botão flutuante, sempre à mão (fica acima da barra de baixo). */
-export function BotaoAjuda({ aoTocar, className }: { aoTocar: () => void; className?: string }) {
-  return (
-    <button type="button" onClick={aoTocar} aria-label="Pedir ajuda ao closer"
-      className={cn('flex h-12 items-center gap-2 rounded-full bg-mm-roxo pl-3.5 pr-4 text-[14px] font-bold text-white shadow-lg shadow-mm-roxo/30 transition active:scale-95',
-        className)}>
-      <HelpCircle className="h-5 w-5" aria-hidden /> Ajuda
-    </button>
-  );
-}

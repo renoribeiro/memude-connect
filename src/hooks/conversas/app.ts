@@ -34,6 +34,8 @@ export interface VisitaApp {
   id: string; data_visita: string; horario_visita: string; status: string; online?: boolean | null;
   local_nome?: string | null; meeting_address?: string | null; meeting_neighborhood?: string | null; lead_id: string | null;
   leads: { nome: string | null } | null; empreendimentos: { nome: string | null; imagem_url: string | null } | null;
+  /** Perfil do cliente que a equipe escreveu ao agendar (vem depois da migração 20261204170000; antes, fica vazio). */
+  customer_profile?: string | null;
 }
 
 async function minhasVisitas(de: string, ate: string, status: string[], semResultado = false): Promise<VisitaApp[]> {
@@ -147,20 +149,36 @@ export function useRegistrarVisita() {
  */
 export function useAvisarVisitaNaoAconteceu() {
   return useMutation({
-    mutationFn: async ({ visita, resumo }: { visita: Pick<VisitaParaContar, 'id' | 'lead_id'>; resumo: string }) => {
-      let conversa: string | null = null;
-      if (visita.lead_id) {
-        const { data } = await supabase.from('conversas').select('id').eq('lead_id', visita.lead_id).limit(1).maybeSingle();
-        conversa = data?.id ?? null;
-      }
-      const { error } = await supabase.rpc('corretor_pedir_ajuda', {
-        p_assunto: 'duvida',
-        p_texto: `Visita remarcada ou que ainda não aconteceu: ${resumo}. Por favor, ajustem a agenda.`.slice(0, 600),
-        p_conversa: conversa, p_urgente: false,
-      });
-      if (error) throw error;
-    },
+    mutationFn: ({ visita, resumo }: { visita: Pick<VisitaParaContar, 'id' | 'lead_id'>; resumo: string }) =>
+      avisarEquipe({ leadId: visita.lead_id, texto: `Visita remarcada ou que ainda não aconteceu: ${resumo}. Por favor, ajustem a agenda.` }),
     onSuccess: () => toast.success('A equipe foi avisada e vai ajustar a visita.'),
+    onError: (e) => toast.error(mensagemErro(e)),
+  });
+}
+
+/**
+ * Recado do corretor para a equipe da MeMude pelo canal do "Pedir ajuda" (alerta no Connect + notificação),
+ * ligado à conversa do cliente quando houver. Usado em "Pedir para remarcar" e "Pedir nova visita".
+ */
+async function avisarEquipe({ leadId, conversaId, texto, assunto = 'duvida' }: {
+  leadId?: string | null; conversaId?: string | null; texto: string; assunto?: 'fechamento' | 'comercial' | 'duvida';
+}) {
+  let conversa = conversaId ?? null;
+  if (!conversa && leadId) {
+    const { data } = await supabase.from('conversas').select('id').eq('lead_id', leadId).limit(1).maybeSingle();
+    conversa = data?.id ?? null;
+  }
+  const { error } = await supabase.rpc('corretor_pedir_ajuda', {
+    p_assunto: assunto, p_texto: texto.slice(0, 600), p_conversa: conversa, p_urgente: false,
+  });
+  if (error) throw error;
+}
+
+/** "Pedir para remarcar" (gaveta da visita) e "Pedir nova visita" (ficha do cliente): avisa a equipe com o pedido claro. */
+export function usePedirEquipe() {
+  return useMutation({
+    mutationFn: (a: { leadId?: string | null; conversaId?: string | null; texto: string; aviso: string }) => avisarEquipe(a),
+    onSuccess: (_r, a) => toast.success(a.aviso),
     onError: (e) => toast.error(mensagemErro(e)),
   });
 }

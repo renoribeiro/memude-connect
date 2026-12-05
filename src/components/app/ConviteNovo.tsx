@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Building2, CalendarDays, Clock, Loader2, MapPin, Sparkles, Volume2, VolumeX, Wallet, X } from 'lucide-react';
+import { Building2, CalendarDays, Clock, Loader2, MapPin, MessageSquareText, Volume2, VolumeX, Wallet, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -19,13 +19,13 @@ const dataLonga = (d: string, h: string) => {
   return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} às ${h.slice(0, 5)}`;
 };
 
-const NAO_DISPONIVEL = 'Este cliente não está mais disponível: a SDR passou o convite para outro corretor.';
+const NAO_DISPONIVEL = 'Este cliente não está mais disponível: a equipe passou o convite para outro corretor.';
 // Convite que já não existe (respondido, expirado ou passado para outro corretor)
 const conviteSumiu = (e: unknown) => ['P0002', '22023'].includes(String((e as { code?: string })?.code ?? ''));
 
-/** Ícone da lista do convite: quadrado rosa-claro com ícone rosa (padrão do cartão "Material de vendas"). */
+/** Ícone da lista do convite: quadrado lilás com ícone roxo. */
 function Item({ icone: Icone }: { icone: typeof Clock }) {
-  return <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#FDE8EF] text-[#D41F58]" aria-hidden><Icone className="h-4 w-4" /></span>;
+  return <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-mm-lilas text-primary" aria-hidden><Icone className="h-4 w-4" /></span>;
 }
 
 /** Tela cheia "Cliente novo": aceitar ou recusar antes do prazo (estilo app de corrida). */
@@ -119,7 +119,7 @@ export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto, aoMu
         else toast.success('Cliente é seu. A visita está na sua agenda.', { description: aviso ?? undefined });
         aoAceitar(conversaId);
       } else {
-        toast('Convite recusado. A SDR escolhe outro corretor.');
+        toast('Convite recusado. A equipe da MeMude chama outro corretor.');
       }
     },
     onError: (e, { convite }) => {
@@ -163,7 +163,7 @@ export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto, aoMu
       <div className="flex items-center gap-2.5 px-5 pt-[max(1rem,env(safe-area-inset-top))]">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white" aria-hidden><Simbolo className="h-6" /></span>
         <span className="mr-auto rounded-full bg-white/15 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider">
-          {esgotado ? 'Prazo esgotado' : validos.length > 1 ? `${validos.length} clientes esperando` : 'Novo cliente para você'}
+          {validos.length > 1 ? `${validos.length} clientes esperando` : 'Novo cliente para você'}
         </span>
         {!esgotado && (
           <button type="button" onClick={() => setMudo((m) => !m)} aria-pressed={mudo}
@@ -174,7 +174,7 @@ export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto, aoMu
         )}
         {esgotado && (
           <button type="button" onClick={fechar} aria-label="Fechar convite"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25">
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25">
             <X className="h-5 w-5" />
           </button>
         )}
@@ -186,30 +186,30 @@ export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto, aoMu
           {!esgotado && <span className="absolute inset-0 animate-ping rounded-full bg-white/10" aria-hidden />}
           <svg viewBox="0 0 100 100" className="relative h-full w-full -rotate-90" aria-hidden>
             <circle cx="50" cy="50" r={R} fill="none" stroke="rgb(255 255 255 / 0.15)" strokeWidth="6" />
-            <circle cx="50" cy="50" r={R} fill="none" stroke={pct < 0.25 ? '#E92662' : '#fff'} strokeWidth="6" strokeLinecap="round"
+            <circle cx="50" cy="50" r={R} fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round"
               strokeDasharray={C} strokeDashoffset={C * (1 - pct)} className="transition-[stroke-dashoffset] duration-1000 ease-linear" />
           </svg>
           <span className="absolute inset-0 flex flex-col items-center justify-center">
             {esgotado ? (
-              <span className="px-2 text-xs font-bold leading-tight">Ainda pode aceitar</span>
+              <span className="text-[26px] font-extrabold tabular-nums">0:00</span>
             ) : (
               <>
-                <span className="text-3xl font-extrabold tabular-nums">{restaTexto}</span>
+                <span className="text-[26px] font-extrabold tabular-nums">{restaTexto}</span>
                 <span className="text-[11px] font-bold uppercase tracking-wide text-mm-sobre-roxo">para aceitar</span>
               </>
             )}
           </span>
         </div>
-        <h1 id="convite-titulo" className="line-clamp-2 break-words text-[28px] font-extrabold leading-tight tracking-[-0.02em] [@media(min-height:700px)]:text-[32px]">{c.lead_nome}</h1>
-        <p className="mt-1 text-mm-sobre-roxo">{esgotado ? 'O prazo passou, mas a visita ainda está com você até a SDR escolher outro corretor.' : 'quer visitar um imóvel com você'}</p>
+        <h1 id="convite-titulo" className="line-clamp-2 break-words text-[26px] font-extrabold leading-tight tracking-[-0.02em]">{c.lead_nome}</h1>
+        <p className="mt-1 text-[15px] text-mm-sobre-roxo">{esgotado ? 'O prazo passou. Se aceitar agora, a visita ainda é sua.' : 'quer visitar um imóvel com você'}</p>
 
-        <div className="mb-auto mt-4 w-full max-w-sm space-y-2.5 rounded-2xl bg-white p-4 text-left text-[15px] font-semibold text-[#1E1640] [@media(min-height:700px)]:mt-6">
+        <div className="mb-auto mt-4 w-full max-w-sm space-y-2.5 tema-memude rounded-2xl bg-card p-4 text-left text-[15px] font-semibold text-card-foreground [@media(min-height:700px)]:mt-6">
           {c.empreendimento && <p className="flex items-center gap-3 font-extrabold"><Item icone={Building2} />{c.empreendimento}</p>}
           <p className="flex items-center gap-3"><Item icone={CalendarDays} />{dataLonga(c.data_visita, c.horario_visita)}</p>
           {(c.local_nome || c.bairro) && <p className="flex items-center gap-3"><Item icone={MapPin} />{[c.local_nome, c.bairro].filter(Boolean).join(' · ')}</p>}
           {c.renda && <p className="flex items-center gap-3"><Item icone={Wallet} />Renda {c.renda}</p>}
-          {c.perfil && <p className="flex items-start gap-3"><Item icone={Sparkles} /><span className="line-clamp-3 font-normal">{c.perfil}</span></p>}
-          {c.fonte && <p className="flex items-center gap-3 text-sm font-normal text-[#6B6385]"><Item icone={Clock} />Veio por {c.fonte}</p>}
+          {c.perfil && <p className="flex items-start gap-3"><Item icone={MessageSquareText} /><span className="line-clamp-3 font-normal">{c.perfil}</span></p>}
+          {c.fonte && <p className="flex items-center gap-3 text-[13px] font-normal text-muted-foreground"><Item icone={Clock} />Veio por {c.fonte}</p>}
         </div>
       </div>
 
@@ -218,8 +218,8 @@ export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto, aoMu
           <div className="tema-memude space-y-2 rounded-[22px] bg-card p-3 text-card-foreground">
             <Textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={200} autoFocus placeholder="Por que não pode? (ex.: já tenho visita nesse horário)" className="text-base" />
             <div className="flex gap-2">
-              <Button variant="ghost" className="flex-1" onClick={() => setRecusando(false)}><X className="h-4 w-4" /> Voltar</Button>
-              <Button variant="acao" className="flex-1" disabled={responder.isPending} onClick={() => responder.mutate({ aceitar: false, convite: c })}>
+              <Button variant="ghost" className="h-12 flex-1" onClick={() => setRecusando(false)}><X className="h-4 w-4" /> Voltar</Button>
+              <Button variant="contorno" className="h-12 flex-1" disabled={responder.isPending} onClick={() => responder.mutate({ aceitar: false, convite: c })}>
                 {responder.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Recusar
               </Button>
             </div>
@@ -228,11 +228,11 @@ export function ConviteNovo({ convites, aoAceitar, abrirId, aoFecharAberto, aoMu
           <>
             {/* Dois botões grandes, fáceis de tocar com uma mão */}
             <Button size="lg" variant="acao" disabled={responder.isPending} onClick={() => responder.mutate({ aceitar: true, convite: c })}
-              className="h-16 w-full rounded-full text-xl font-extrabold active:scale-[0.98]">
+              className="h-16 w-full rounded-full text-[18px] font-extrabold active:scale-[0.98]">
               {responder.isPending ? <Loader2 className="h-6 w-6 animate-spin" /> : 'Aceitar'}
             </Button>
             <Button variant="outline" size="lg" disabled={responder.isPending} onClick={() => setRecusando(true)}
-              className="h-16 w-full rounded-full border-2 border-white/70 bg-transparent text-xl font-extrabold text-white hover:bg-white/10 hover:text-white active:scale-[0.98]">
+              className="h-16 w-full rounded-full border-2 border-white/70 bg-transparent text-[18px] font-extrabold text-white hover:bg-white/10 hover:text-white active:scale-[0.98]">
               Não aceitar
             </Button>
           </>

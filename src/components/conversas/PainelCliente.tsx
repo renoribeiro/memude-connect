@@ -1,24 +1,28 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlarmClock, Archive, ArchiveRestore, ArrowRightLeft, Building2, CalendarPlus, Check, ClipboardList, Copy, ExternalLink, Hand, History,
-  Loader2, MoveRight, Sparkles, UserRoundPlus, X,
+  AlarmClock, Archive, ArchiveRestore, ArrowRightLeft, Building2, CalendarDays, CalendarPlus, Check, ClipboardList, Copy, ExternalLink, Hand, History,
+  Loader2, MoreHorizontal, MoveRight, Sparkles, UserRoundPlus, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { VisitasDoCliente } from '@/components/comercial/VisitasDoCliente';
+import { usePedirEquipe } from '@/hooks/conversas/app';
 import { AgendarVisitaDialog } from '@/components/comercial/AgendarVisitaDialog';
 import { PerfilCliente } from '@/components/comercial/PerfilCliente';
 import { haQuanto, telefoneLegivel } from '@/lib/conversas/formato';
-import { ETAPAS, PAPEL_DONO, TIPO_ALERTA, type Sugestao } from '@/lib/conversas/tipos';
+import { ETAPAS, MOVER_A_MAO_CORRETOR, PAPEL_CORRETOR, PAPEL_DONO, rotuloEtapaCorretor, TIPO_ALERTA, type Sugestao } from '@/lib/conversas/tipos';
 import {
   useAlertas, useArquivar, useAssumir, useConversa, useDecidirSugestao, useFunilConversa, useHistoricoDono, useMoverEtapa, useMoverFunil,
   useResolverAlerta, useSugestoes,
 } from '@/hooks/conversas/dados';
 import { useAuth } from '@/hooks/useAuth';
-import { AvatarContato, Temperatura } from './pecas';
+import { AvatarContato, EtapaBadge, RotuloIA, Temperatura } from './pecas';
 import { TransferirDialog } from './TransferirDialog';
 import { VincularLead } from './VincularLead';
 
@@ -88,11 +92,11 @@ function CartaoSugestao({ s }: { s: Sugestao }) {
   );
 }
 
-function Secao({ titulo, icone: Icone, children, extra }: { titulo: string; icone: typeof Sparkles; children: React.ReactNode; extra?: React.ReactNode }) {
+function Secao({ titulo, icone: Icone, ia, children, extra }: { titulo: string; icone?: typeof Sparkles; ia?: boolean; children: React.ReactNode; extra?: React.ReactNode }) {
   return (
     <section className="space-y-2">
       <h3 className="flex items-center gap-1.5 text-[15px] text-foreground">
-        <Icone className="h-4 w-4 text-primary" aria-hidden /> {titulo} {extra && <span className="ml-auto font-normal tracking-normal">{extra}</span>}
+        {Icone && <Icone className="h-4 w-4 text-primary" aria-hidden />} {titulo} {ia && <RotuloIA />} {extra && <span className="ml-auto font-normal tracking-normal">{extra}</span>}
       </h3>
       {children}
     </section>
@@ -114,6 +118,9 @@ export function PainelCliente({ conversaId, equipe }: { conversaId: string; equi
   const resolver = useResolverAlerta();
   const [transferindo, setTransferindo] = useState(false);
   const [agendando, setAgendando] = useState(false);
+  const pedir = usePedirEquipe();
+  const [pedindoVisita, setPedindoVisita] = useState(false);
+  const [pedidoVisita, setPedidoVisita] = useState('');
 
   if (isLoading || !conv) {
     return <div className="space-y-3 p-4"><Skeleton className="mx-auto h-20 w-20 rounded-full" /><Skeleton className="h-5 w-2/3 mx-auto" /><Skeleton className="h-24 w-full" /></div>;
@@ -144,6 +151,44 @@ export function PainelCliente({ conversaId, equipe }: { conversaId: string; equi
         </div>
       </div>
 
+      {/* Corretor: o que ele pode fazer pelo cliente (sem o jargão da equipe); arquivar fica no menu */}
+      {!equipe && (
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            <Button variant="contorno" className="h-11 flex-1" onClick={() => setPedindoVisita((v) => !v)} aria-expanded={pedindoVisita}>
+              <CalendarDays className="h-4 w-4" /> Pedir nova visita
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" className="h-11 w-11 shrink-0 rounded-full" aria-label="Mais ações"><MoreHorizontal className="h-5 w-5" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="tema-memude w-56">
+                <DropdownMenuItem className="h-11 gap-3 text-[15px]" disabled={arquivar.isPending}
+                  onSelect={() => arquivar.mutate({ id: conversaId, arquivar: !conv.arquivada })}>
+                  {conv.arquivada ? <ArchiveRestore className="h-5 w-5" /> : <Archive className="h-5 w-5" />} {conv.arquivada ? 'Desarquivar conversa' : 'Arquivar conversa'}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          {pedindoVisita && (
+            <div className="space-y-2 rounded-2xl bg-muted p-3">
+              <label htmlFor="pedido-visita" className="text-[13px] font-bold">O que o cliente quer ver? (opcional)</label>
+              <Textarea id="pedido-visita" rows={2} maxLength={300} value={pedidoVisita} onChange={(e) => setPedidoVisita(e.target.value)}
+                placeholder="Ex.: quer outra opção com 3 quartos, perto do trabalho" className="text-base" />
+              <Button variant="contorno" className="h-11 w-full" disabled={pedir.isPending}
+                onClick={() => pedir.mutate({
+                  conversaId,
+                  texto: `Pedido de nova visita para ${nome}.${pedidoVisita.trim() ? ` O que o cliente quer: ${pedidoVisita.trim()}.` : ''} Por favor, agendem e me mandem o convite.`,
+                  aviso: 'Pedido enviado. A equipe da MeMude agenda a nova visita e você recebe o convite no app.',
+                }, { onSuccess: () => { setPedindoVisita(false); setPedidoVisita(''); } })}>
+                {pedir.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Enviar pedido à equipe
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {equipe && (
       <div className="grid grid-cols-2 gap-2">
         {equipe && !minha && (
           <Button variant="contorno" size="sm" className="h-10" onClick={() => assumir.mutate(conversaId)} disabled={assumir.isPending}>
@@ -165,8 +210,26 @@ export function PainelCliente({ conversaId, equipe }: { conversaId: string; equi
           {conv.arquivada ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />} {conv.arquivada ? 'Desarquivar' : 'Arquivar'}
         </Button>
       </div>
+      )}
 
-      {funil?.fase ? (
+      {/* Corretor: etapa atual; à mão só Documentação e Sem interesse (o resto anda sozinho, igual à tela Clientes) */}
+      {!equipe && (
+        <div className="space-y-2">
+          <p className="flex items-center gap-2 text-[13px] font-bold text-muted-foreground">Etapa <EtapaBadge etapa={conv.etapa} corretor /></p>
+          {minha && conv.etapa !== 'vendido' && (
+            <div className="flex flex-wrap gap-2">
+              {MOVER_A_MAO_CORRETOR.filter((e) => e !== conv.etapa).map((e) => (
+                <Button key={e} variant="outline" className="h-11" disabled={mover.isPending} onClick={() => mover.mutate({ id: conversaId, etapa: e })}>
+                  Mover para {rotuloEtapaCorretor(e)}
+                </Button>
+              ))}
+            </div>
+          )}
+          <p className="text-[13px] text-muted-foreground">As outras etapas mudam sozinhas com a visita e a venda.</p>
+        </div>
+      )}
+
+      {!equipe ? null : funil?.fase ? (
         <div className="space-y-1.5">
           <label htmlFor="etapa-conversa" className="text-[13px] font-semibold">
             {funil.fase === 'kanban' ? 'Etapa no CRM (Kanban)' : 'Status do lead'}
@@ -220,24 +283,26 @@ export function PainelCliente({ conversaId, equipe }: { conversaId: string; equi
                 <p className={cn('font-bold', TIPO_ALERTA[a.tipo]?.tom === 'sucesso' ? 'text-mm-sucesso' : 'text-mm-rosa-texto')}>{TIPO_ALERTA[a.tipo]?.rotulo ?? a.tipo}</p>
                 <p className="text-xs text-muted-foreground">{a.detalhe ?? a.titulo} · {haQuanto(a.criado_em)}</p>
               </div>
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => resolver.mutate(a.id)}>Resolvido</Button>
+              <Button variant="ghost" className="h-11 shrink-0 px-3 text-[13px]" onClick={() => resolver.mutate(a.id)}>Resolvido</Button>
             </div>
           ))}
         </Secao>
       )}
 
-      {conv.resumo_ia && (
-        <Secao titulo="Resumo da IA" icone={Sparkles}>
+      {/* O corretor já vê o resumo no topo da conversa: aqui não repete */}
+      {equipe && conv.resumo_ia && (
+        <Secao titulo="Resumo" ia>
           <p className="rounded-[14px] bg-mm-lilas p-3 text-sm leading-relaxed text-foreground">{conv.resumo_ia}</p>
         </Secao>
       )}
 
       {outras.length > 0 && (
-        <Secao titulo="Sugestões da IA" icone={Sparkles} extra={<span className="text-[11px] text-muted-foreground">a ficha se atualiza sozinha; estas dependem de você</span>}>
+        <Secao titulo="Sugestões" ia extra={<span className="text-[11px] text-muted-foreground">a ficha se atualiza sozinha; estas dependem de você</span>}>
           <div className="space-y-2">{outras.map((s) => <CartaoSugestao key={s.id} s={s} />)}</div>
         </Secao>
       )}
 
+      {equipe && (
       <Secao titulo="Lead no CRM" icone={ClipboardList}>
         {lead ? (
           <div className="rounded-2xl border border-mm-borda-suave p-3 text-sm">
@@ -252,10 +317,16 @@ export function PainelCliente({ conversaId, equipe }: { conversaId: string; equi
               </Button>
             )}
           </div>
-        ) : equipe ? <VincularLead conversaId={conversaId} /> : <p className="text-sm text-muted-foreground">Sem lead vinculado.</p>}
+        ) : <VincularLead conversaId={conversaId} />}
       </Secao>
+      )}
+      {!equipe && lead?.empreendimentos?.nome && (
+        <p className="text-[15px]"><span className="text-muted-foreground">Interesse:</span> <strong>{lead.empreendimentos.nome}</strong></p>
+      )}
 
-      {lead && (
+      {lead && !equipe && <VisitasDoCliente leadId={lead.id} />}
+
+      {lead && equipe && (
         <Secao titulo="Ficha do cliente" icone={ClipboardList}>
           {/* A mesma ficha de Leads, CRM e visita: resumo da IA, perfil que a SDR passou, visitas com o retorno do corretor
               e o resumo da IA do atendimento online, e (para a equipe) o histórico de negociação */}
@@ -269,7 +340,7 @@ export function PainelCliente({ conversaId, equipe }: { conversaId: string; equi
             {historico.map((h) => (
               <li key={h.id}>
                 <span className="font-semibold">{h.motivo}</span>
-                <span className="text-muted-foreground"> · {PAPEL_DONO[h.dono_papel] ?? h.dono_papel} · {haQuanto(h.criado_em)}</span>
+                <span className="text-muted-foreground"> · {(equipe ? PAPEL_DONO : PAPEL_CORRETOR)[h.dono_papel] ?? h.dono_papel} · {haQuanto(h.criado_em)}</span>
               </li>
             ))}
           </ol>
@@ -277,7 +348,7 @@ export function PainelCliente({ conversaId, equipe }: { conversaId: string; equi
       )}
 
       {!lead && !equipe && (
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><UserRoundPlus className="h-3.5 w-3.5" /> A equipe vincula o cliente ao CRM.</p>
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><UserRoundPlus className="h-3.5 w-3.5" /> A equipe da MeMude completa a ficha deste cliente.</p>
       )}
 
       {equipe && <TransferirDialog key={conversaId} aberto={transferindo} aoFechar={() => setTransferindo(false)} conversaId={conversaId} donoAtual={conv.dono_id} />}

@@ -24,19 +24,23 @@ DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName;
 
 const DrawerContent = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content> & {
+    /** Sem a alça de arrastar (gaveta obrigatória, que não fecha puxando). */
+    semAlca?: boolean;
+  }
+>(({ className, children, semAlca, ...props }, ref) => (
   <DrawerPortal>
     <DrawerOverlay />
     <DrawerPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col rounded-t-[10px] border bg-background lg:mx-auto lg:max-w-xl lg:rounded-t-2xl",
+        "fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col rounded-t-[22px] border bg-background lg:mx-auto lg:max-w-xl",
+        semAlca && "pt-4",
         className,
       )}
       {...props}
     >
-      <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-muted" />
+      {!semAlca && <div className="mx-auto mt-4 h-2 w-[100px] rounded-full bg-muted" aria-hidden />}
       {children}
     </DrawerPrimitive.Content>
   </DrawerPortal>

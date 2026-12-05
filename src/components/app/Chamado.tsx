@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Building2, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AvatarContato } from '@/components/conversas/pecas';
 import { useAgora } from '@/hooks/conversas/useAgora';
@@ -26,7 +26,7 @@ export function prazoDoChamado(c: Pick<Convite, 'enviado_em' | 'prazo_em'>, agor
   };
 }
 
-/** Foto do empreendimento (do site da MeMude); sem foto, um degradê com o ícone. */
+/** Foto do empreendimento (do site da MeMude); sem foto, um bloco lilás liso com o nome do empreendimento. */
 export function FotoEmpreendimento({ url, nome, className }: { url?: string | null; nome?: string | null; className?: string }) {
   const [falhou, setFalhou] = useState(false);
   if (url && !falhou) {
@@ -34,19 +34,19 @@ export function FotoEmpreendimento({ url, nome, className }: { url?: string | nu
       className={cn('object-cover', className)} />;
   }
   return (
-    <span aria-hidden className={cn('flex items-center justify-center bg-gradient-to-br from-[#5B43B5] to-[#D41F58] text-white/90', className)}>
-      <Building2 className="h-1/3 w-1/3 max-h-10 max-w-10" />
+    <span aria-hidden className={cn('flex items-center justify-center overflow-hidden bg-mm-lilas p-1.5 text-center text-primary', className)}>
+      <span className="line-clamp-3 break-words text-[11px] font-extrabold leading-tight">{nome || 'MeMude'}</span>
     </span>
   );
 }
 
-/** Barra de prazo no estilo "atividade ao vivo": enche até o fim, com o sinal de pronto na ponta. */
+/** Barra de prazo: enche até o fim, com o sinal de pronto na ponta (sem mudar de cor: o tempo já aparece em número). */
 export function BarraPrazo({ fracao, claro = false }: { fracao: number; claro?: boolean }) {
   const pct = Math.round((1 - fracao) * 100);
   return (
     <div className="flex items-center gap-2" aria-hidden>
-      <div className={cn('relative h-1.5 flex-1 overflow-hidden rounded-full', claro ? 'bg-[#1E1640]/10' : 'bg-white/20')}>
-        <div className={cn('absolute inset-y-0 left-0 rounded-full transition-[width] duration-1000 ease-linear', fracao < 0.25 ? 'bg-[#E92662]' : claro ? 'bg-primary' : 'bg-white')}
+      <div className={cn('relative h-1.5 flex-1 overflow-hidden rounded-full', claro ? 'bg-primary/15' : 'bg-white/20')}>
+        <div className={cn('absolute inset-y-0 left-0 rounded-full transition-[width] duration-1000 ease-linear', claro ? 'bg-primary' : 'bg-white')}
           style={{ width: `${Math.max(4, pct)}%` }} />
       </div>
       <CheckCircle2 className={cn('h-4 w-4 shrink-0', claro ? 'text-primary' : 'text-white')} />
@@ -68,19 +68,19 @@ export function CartaoChamado({ convite, aoAbrir, quantos = 1 }: {
   return (
     <button type="button" onClick={aoAbrir}
       aria-label={`Chamado: ${primeiro} quer visitar ${convite.empreendimento ?? 'um imóvel'}. ${p.esgotado ? 'Prazo esgotado' : `${p.texto} para aceitar`}. Toque para ver.`}
-      className="block w-full rounded-[26px] bg-mm-roxo p-4 text-left text-white shadow-[0_18px_40px_-18px_rgba(66,47,145,0.7)] transition active:scale-[0.99]">
-      <div className="flex items-center gap-2 text-[12px] font-bold text-white/70">
+      className="block w-full rounded-2xl bg-mm-roxo p-4 text-left text-white transition active:scale-[0.99]">
+      <div className="flex items-center gap-2 text-[13px] font-bold text-white/70">
         <span className="flex h-5 w-5 items-center justify-center rounded-md bg-white" aria-hidden><Simbolo className="h-3.5" /></span>
         MeMude
         <span className="ml-auto tabular-nums">{p.esgotado ? 'prazo esgotado' : `${p.texto} para aceitar`}</span>
       </div>
       <div className="mt-3 flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-[17px] font-extrabold leading-snug tracking-[-0.01em]">
+          <p className="text-[18px] font-extrabold leading-snug tracking-[-0.01em]">
             {primeiro} quer visitar {quantos > 1 && <span className="font-semibold text-white/70">(+{quantos - 1})</span>}
           </p>
           <p className="truncate text-[15px] font-semibold text-white/90">{convite.empreendimento ?? 'um imóvel'}</p>
-          <p className="mt-0.5 truncate text-[13px] text-white/65">
+          <p className="mt-0.5 truncate text-[13px] text-white/70">
             {quandoCurto(convite.data_visita, convite.horario_visita)}{convite.bairro ? ` · ${convite.bairro}` : ''}
           </p>
         </div>

@@ -30,6 +30,8 @@ interface AuthContextType {
   isComercial: boolean;
   /** Atualiza a foto na tela na hora (depois de gravada no banco). */
   definirAvatar: (url: string | null) => void;
+  /** Atualiza o nome na tela na hora (depois de gravados no banco). */
+  definirNome: (campos: { first_name: string; last_name: string }) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -275,6 +277,9 @@ export function AuthProvider({ children }: AuthProviderProps): JSX.Element {
   const definirAvatar = useCallback((url: string | null) => {
     setProfile((p) => (p ? { ...p, avatar_url: url ?? undefined } : p));
   }, []);
+  const definirNome = useCallback((campos: { first_name: string; last_name: string }) => {
+    setProfile((p) => (p ? { ...p, first_name: campos.first_name, last_name: campos.last_name } : p));
+  }, []);
 
   const isAdmin = useMemo(() => profile?.role === 'admin', [profile]);
   const isCorretor = useMemo(() => profile?.role === 'corretor', [profile]);
@@ -292,7 +297,8 @@ export function AuthProvider({ children }: AuthProviderProps): JSX.Element {
     isCorretor,
     isComercial,
     definirAvatar,
-  }), [user, session, profile, loading, isAuthenticating, signIn, signUp, signOut, isAdmin, isCorretor, isComercial, definirAvatar]);
+    definirNome,
+  }), [user, session, profile, loading, isAuthenticating, signIn, signUp, signOut, isAdmin, isCorretor, isComercial, definirAvatar, definirNome]);
 
   return (
     <AuthContext.Provider value={value}>

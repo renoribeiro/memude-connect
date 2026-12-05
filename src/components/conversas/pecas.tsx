@@ -2,31 +2,53 @@ import { useState } from 'react';
 import { AlertTriangle, Check, CheckCheck, Clock, Flame, Snowflake, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { haQuanto, minutosEsperando, nivelEspera } from '@/lib/conversas/formato';
-import { AvatarIlustrado } from './AvatarIlustrado';
-import { ETAPA, type Etapa } from '@/lib/conversas/tipos';
+import { ETAPA, rotuloEtapaCorretor, type Etapa } from '@/lib/conversas/tipos';
 
-export function AvatarContato({ nome, chave, foto, tamanho = 'md', className }: {
+/** Iniciais do nome (até 2 letras); sem nome, nada (aparece o ícone de pessoa). */
+const iniciais = (nome: string | null | undefined) =>
+  (nome ?? '').trim().split(/\s+/).filter((p) => /\p{L}/u.test(p[0] ?? '')).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
+
+export function AvatarContato({ nome, foto, tamanho = 'md', className }: {
   nome: string | null | undefined; chave?: string | null; foto?: string | null; tamanho?: 'sm' | 'md' | 'lg' | 'xl'; className?: string;
 }) {
-  const t = { sm: 'h-8 w-8', md: 'h-11 w-11', lg: 'h-12 w-12', xl: 'h-20 w-20' }[tamanho];
+  const t = { sm: 'h-8 w-8 text-[11px]', md: 'h-11 w-11 text-[13px]', lg: 'h-12 w-12 text-[15px]', xl: 'h-20 w-20 text-[26px]' }[tamanho];
   const [falhou, setFalhou] = useState<string | null>(null);
   const usarFoto = !!foto && falhou !== foto;
-  // Foto real (WhatsApp do cliente ou a que o corretor enviou); sem foto, um bonequinho ilustrado (nunca a letra)
+  const letras = iniciais(nome);
+  // Foto real (WhatsApp do cliente ou a que o corretor enviou); sem foto, as iniciais sobre lilás (nada de adivinhar o rosto)
   return (
-    <span aria-hidden className={cn('inline-flex shrink-0 select-none overflow-hidden rounded-full bg-muted', t, className)}>
+    <span aria-hidden className={cn('inline-flex shrink-0 select-none items-center justify-center overflow-hidden rounded-full bg-mm-lilas font-extrabold text-primary', t, className)}>
       {usarFoto
         ? <img src={foto} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFalhou(foto)} className="h-full w-full object-cover" />
-        : <AvatarIlustrado nome={nome} chave={chave ?? nome} className="h-full w-full" />}
+        : letras || <PessoaNeutra />}
     </span>
   );
 }
 
-export function EtapaBadge({ etapa, className }: { etapa: string; className?: string }) {
+function PessoaNeutra() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="currentColor" aria-hidden>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5z" />
+    </svg>
+  );
+}
+
+/** Selo discreto "IA" no lugar do ícone de brilho: diz de onde veio o conteúdo, sem enfeite. */
+export function RotuloIA({ className }: { className?: string }) {
+  return (
+    <span className={cn('inline-flex h-4 shrink-0 items-center rounded-full border border-primary/30 px-1.5 text-[11px] font-extrabold leading-none text-primary', className)}
+      title="Gerado pela inteligência artificial da MeMude">IA</span>
+  );
+}
+
+/** Etapa do cliente. `corretor` usa os nomes do app do corretor (ex.: Bolsão → Sem interesse). */
+export function EtapaBadge({ etapa, className, corretor }: { etapa: string; className?: string; corretor?: boolean }) {
   const e = ETAPA[etapa as Etapa] ?? ETAPA.novo;
   return (
     <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-extrabold', e.cor, className)}>
       <span className={cn('h-1.5 w-1.5 rounded-full', e.ponto)} aria-hidden />
-      {e.rotulo}
+      {corretor ? rotuloEtapaCorretor(etapa) : e.rotulo}
     </span>
   );
 }
@@ -44,40 +66,36 @@ export function Temperatura({ valor, comRotulo = false }: { valor: string | null
   );
 }
 
-/** Há quanto tempo o cliente espera resposta, com semáforo (5 / 15 min). */
+/** Há quanto tempo o cliente espera resposta (5 / 15 min). O atraso aparece só na cor do texto. */
 export function Espera({ desde, agora, compacto = false }: { desde: string | null | undefined; agora: number; compacto?: boolean }) {
   const min = minutosEsperando(desde, agora);
   const nivel = nivelEspera(min);
   if (nivel == null) return null;
-  const cor = {
-    ok: 'bg-mm-sucesso-fundo text-mm-sucesso',
-    atencao: 'bg-mm-alerta-fundo text-mm-alerta',
-    atrasado: 'bg-mm-acao text-white',
-  }[nivel];
+  const cor = { ok: 'text-mm-sucesso', atencao: 'text-mm-alerta', atrasado: 'text-mm-rosa-texto' }[nivel];
   const Icone = nivel === 'atrasado' ? AlertTriangle : Clock;
   return (
-    <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums', cor)}
-      title={`Cliente aguardando resposta ${haQuanto(desde, agora)}`}>
+    <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-extrabold tabular-nums', cor)}
+      title={`Cliente esperando resposta ${haQuanto(desde, agora)}`}>
       <Icone className="h-3 w-3" aria-hidden />
-      {compacto ? `${min! < 60 ? `${min} min` : `${Math.floor(min! / 60)} h`}` : `Aguardando ${haQuanto(desde, agora).replace('há ', '')}`}
+      {compacto ? `${min! < 60 ? `${min} min` : `${Math.floor(min! / 60)} h`}` : `Esperando ${haQuanto(desde, agora).replace('há ', '')}`}
     </span>
   );
 }
 
-/** Tiques de entrega estilo WhatsApp. */
+/** Tiques de entrega estilo WhatsApp. "Lida" em roxo (exceção consciente ao azul do WhatsApp), legível no claro e no escuro. */
 export function Tiques({ status, className }: { status: string; className?: string }) {
   if (status === 'pendente') return <Clock className={cn('h-3.5 w-3.5 opacity-70', className)} aria-label="Enviando" />;
-  if (status === 'erro') return <AlertTriangle className={cn('h-3.5 w-3.5 text-mm-rosa', className)} aria-label="Não enviada" />;
+  if (status === 'erro') return <AlertTriangle className={cn('h-3.5 w-3.5 text-mm-rosa-texto', className)} aria-label="Não enviada" />;
   if (status === 'enviada') return <Check className={cn('h-3.5 w-3.5 opacity-70', className)} aria-label="Enviada" />;
   if (status === 'entregue') return <CheckCheck className={cn('h-3.5 w-3.5 opacity-70', className)} aria-label="Entregue" />;
-  if (status === 'lida') return <CheckCheck className={cn('h-3.5 w-3.5 text-sky-500', className)} aria-label="Lida" />;
+  if (status === 'lida') return <CheckCheck className={cn('h-4 w-4 text-primary', className)} strokeWidth={2.5} aria-label="Lida" />;
   return null;
 }
 
 export function ContadorNaoLidas({ n, className }: { n: number; className?: string }) {
   if (!n) return null;
   return (
-    <span className={cn('inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-mm-acao px-1.5 text-[11px] font-extrabold text-white tabular-nums', className)}
+    <span className={cn('inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-extrabold text-primary-foreground tabular-nums', className)}
       aria-label={`${n} mensagens não lidas`}>
       {n > 99 ? '99+' : n}
     </span>

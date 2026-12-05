@@ -37,4 +37,23 @@ o app segue a estrutura do MeMude Corretor (cinco abas, título 26/800, abas em 
 | PWA | Cor do tema `#FAF9FD` |
 | Tom de voz | Frases curtas, sem emoji na interface (mensagens de WhatsApp para clientes seguem os modelos de cada uma) |
 
+## Regras do app do corretor (/app)
+
+As peças ficam em `src/components/app/ui.tsx` (`Secao`, `Bloco`, `Segmentado`, `Chip`, `CartaoNumero`, `FalhaCarregar`, `Vazio`).
+
+| Elemento | Regra |
+|---|---|
+| Rosa | Um só por tela, na ação principal (Aceitar, Enviar, Contar como foi). Contadores, atrasos, "Ver todos", "Tentar de novo", enviar imóvel e "Recusar" ficam em roxo ou neutro |
+| Atraso | Só a cor do texto muda (rosa-texto / alerta); nada de fundo ou anel rosa |
+| Texto | Cinco tamanhos: 26 título da tela · 18 título de seção e de gaveta · 15 texto · 13 apoio · 11 selos. Campos de digitação ficam em 16 (evita o zoom do iPhone) |
+| Cantos | Cartões 16 (`rounded-2xl`), gavetas 22 (`DrawerContent`), botões sempre em pílula |
+| Sombra | Só `sombra-flutuante` (o que flutua sobre a tela); sem brilhos coloridos |
+| Fotos | Sem foto do empreendimento: bloco lilás liso com o nome. Sem foto da pessoa: iniciais sobre lilás (nunca adivinhar gênero ou tom de pele pelo nome) |
+| IA | Selo discreto "IA" (`RotuloIA`), sem ícone de brilho |
+| Abas | Trilho lilás (`Segmentado`) para trocar de visão; chips claros (`Chip`) para filtrar lista |
+| Toque | Alvo mínimo de 44 px (chips, concluir tarefa, responder mensagem, "Resolvido") |
+| Bolha do corretor | Lilás com texto escuro; "lida" em roxo, legível no claro e no escuro |
+| Escuro | Nada de cartão branco fixo: sempre `bg-card` e `text-card-foreground` |
+| Vocabulário | Para o corretor parceiro: "a equipe da MeMude" (não SDR/closer), "Não compareceu" (não no-show), "Sem interesse" (não Bolsão), sem "CRM", "Kanban" e "lead". Rótulos em `ROTULO_ETAPA_CORRETOR` e `PAPEL_CORRETOR` (`src/lib/conversas/tipos.ts`) |
+
 Exceção consciente: os tiques de "lida" no chat seguem a cor do roxo claro, não o azul do WhatsApp.

@@ -2,20 +2,20 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Inbox, Search, WifiOff, X } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Topo } from '@/components/app/Topo';
-import { Vazio } from '@/components/app/ui';
+import { Chip, Chips, Vazio } from '@/components/app/ui';
 import { ItemConversa } from '@/components/conversas/ListaConversas';
 import { useAgora } from '@/hooks/conversas/useAgora';
 import { LIMITE_LISTA, useListaConversas } from '@/hooks/conversas/dados';
 import { nomeDaConversa } from '@/lib/conversas/formato';
+import { plural } from '@/lib/conversas/agenda';
 import type { ConversaItem } from '@/lib/conversas/tipos';
 
 const FILTROS = [
   { v: 'todas', r: 'Todas' },
-  { v: 'aguardando', r: 'Aguardando' },
+  { v: 'aguardando', r: 'Esperando' },
   { v: 'nao_lidas', r: 'Não lidas' },
   { v: 'arquivadas', r: 'Arquivadas' },
 ] as const;
@@ -48,7 +48,7 @@ export default function AppConversas({ conversas, carregando, erro, tentar, ativ
 
   return (
     <>
-      <Topo titulo="Conversas" subtitulo={aguardando ? `${aguardando} cliente${aguardando > 1 ? 's' : ''} esperando você` : 'Seus clientes no número da MeMude'}
+      <Topo titulo="Conversas" subtitulo={aguardando ? `${plural(aguardando, 'cliente esperando', 'clientes esperando')} você` : 'Seus clientes no número da MeMude'}
         abaixo={(
           <div className="space-y-3">
             <div className="relative">
@@ -60,19 +60,15 @@ export default function AppConversas({ conversas, carregando, erro, tentar, ativ
                   onClick={() => setBusca('')} aria-label="Limpar busca"><X className="h-4 w-4" /></button>
               )}
             </div>
-            <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none]" role="tablist" aria-label="Filtro">
+            <Chips rotulo="Filtro">
               {FILTROS.map((f) => (
-                <button key={f.v} type="button" role="tab" aria-selected={filtro === f.v} onClick={() => {
+                <Chip key={f.v} ativo={filtro === f.v} contador={f.v === 'aguardando' ? aguardando : undefined} aoTocar={() => {
                   setFiltro(f.v);
                   // O filtro vindo do Início (?filtro=) não volta a valer quando a tela remonta
                   if (params.has('filtro')) { params.delete('filtro'); setParams(params, { replace: true }); }
-                }}
-                  className={cn('shrink-0 rounded-full border px-3.5 py-1.5 text-sm transition',
-                    filtro === f.v ? 'border-primary bg-primary font-bold text-primary-foreground' : 'border-border bg-card font-semibold text-muted-foreground')}>
-                  {f.r}{f.v === 'aguardando' && aguardando ? ` · ${aguardando}` : ''}
-                </button>
+                }}>{f.r}</Chip>
               ))}
-            </div>
+            </Chips>
           </div>
         )} />
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-mm-borda-suave bg-card">
@@ -85,7 +81,7 @@ export default function AppConversas({ conversas, carregando, erro, tentar, ativ
           ))
         ) : erroLista && !temDados ? (
           <Vazio icone={WifiOff} titulo="Não foi possível carregar" texto="Confira a internet e tente de novo."
-            acao={<Button className="h-12 px-6" variant="acao" onClick={() => (verArquivadas ? arq.refetch() : tentar?.())}>Tentar de novo</Button>} />
+            acao={<Button className="h-12 px-6" variant="contorno" onClick={() => (verArquivadas ? arq.refetch() : tentar?.())}>Tentar de novo</Button>} />
         ) : lista.length === 0 ? (
           <Vazio icone={Inbox}
             titulo={busca ? 'Ninguém encontrado' : filtro === 'arquivadas' ? 'Nada arquivado' : filtro === 'todas' ? 'Nenhum cliente ainda' : 'Tudo respondido'}

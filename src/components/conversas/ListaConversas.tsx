@@ -1,12 +1,12 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Inbox, MessageSquarePlus, Search, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, Inbox, MessageSquarePlus, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ETAPA, FILTROS, PAPEL_DONO, type ConversaItem, type Etapa, type Filtro } from '@/lib/conversas/tipos';
 import { nomeDaConversa, quandoNaLista } from '@/lib/conversas/formato';
 import { useAgora } from '@/hooks/conversas/useAgora';
-import { AvatarContato, ContadorNaoLidas, Espera, Temperatura } from './pecas';
+import { AvatarContato, ContadorNaoLidas, Espera, RotuloIA, Temperatura } from './pecas';
 
 export const ItemConversa = memo(function ItemConversa({ c, ativa, agora, aoAbrir, semDono }: {
   c: ConversaItem; ativa: boolean; agora: number; aoAbrir: (id: string) => void;
@@ -27,7 +27,7 @@ export const ItemConversa = memo(function ItemConversa({ c, ativa, agora, aoAbri
         <span className="flex items-baseline gap-2">
           <span className={cn('truncate text-[15px]', c.nao_lidas ? 'font-extrabold' : 'font-bold')}>{nome}</span>
           <Temperatura valor={c.temperatura} />
-          <span className={cn('ml-auto shrink-0 text-[11px] tabular-nums', c.nao_lidas ? 'font-bold text-mm-acao' : 'text-muted-foreground')}>
+          <span className={cn('ml-auto shrink-0 text-[11px] tabular-nums', c.nao_lidas ? 'font-bold text-primary' : 'text-muted-foreground')}>
             {quandoNaLista(c.ultima_mensagem_em, new Date(agora))}
           </span>
         </span>
@@ -53,7 +53,7 @@ export const ItemConversa = memo(function ItemConversa({ c, ativa, agora, aoAbri
           )}
           {c.sugestoes_abertas > 0 && (
             <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-primary" title="Sugestões da IA esperando decisão">
-              <Sparkles className="h-3 w-3" /> {c.sugestoes_abertas}
+              <RotuloIA /> {c.sugestoes_abertas}
             </span>
           )}
         </span>

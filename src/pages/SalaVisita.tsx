@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import type { DailyCall } from '@daily-co/daily-js';
 import { CalendarClock, CheckCircle2, LifeBuoy, Loader2, Mic, Video, XCircle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -117,6 +117,16 @@ export default function SalaVisita() {
 
   const corretor = info?.papel === 'corretor';
   const equipe = info?.papel === 'equipe';
+
+  // Vindo do app do corretor (?entrar=1): entra sozinho quando a sala está aberta, sem pedir um segundo toque
+  const [params] = useSearchParams();
+  const autoEntrou = useRef(false);
+  useEffect(() => {
+    if (autoEntrou.current || params.get('entrar') !== '1' || info?.papel !== 'corretor' || info.situacao !== 'aberta') return;
+    autoEntrou.current = true;
+    void entrar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- uma vez só, quando a sala abre
+  }, [info?.papel, info?.situacao, params]);
   return (
     <>
     <div ref={area} className={naChamada ? 'fixed inset-0 z-50 bg-[#140E30]' : 'hidden'} aria-label="Sala de vídeo da visita" />
@@ -124,7 +134,7 @@ export default function SalaVisita() {
       <button type="button" onClick={pedirAjuda} disabled={ajuda === 'enviando' || ajuda === 'avisado'}
         className="fixed left-1/2 top-3 z-[60] flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#E92662] px-4 py-2 text-sm font-extrabold text-white shadow-lg disabled:opacity-90">
         {ajuda === 'enviando' ? <Loader2 className="h-4 w-4 animate-spin" /> : <LifeBuoy className="h-4 w-4" aria-hidden />}
-        {ajuda === 'avisado' ? 'Closer avisado: ele vai entrar' : ajuda === 'erro' ? 'Não foi possível avisar. Tente de novo' : 'Preciso de ajuda'}
+        {ajuda === 'avisado' ? 'Equipe avisada: alguém vai entrar' : ajuda === 'erro' ? 'Não foi possível avisar. Tente de novo' : 'Preciso de ajuda'}
       </button>
     )}
     <main style={{ colorScheme: 'light' }} className="min-h-dvh bg-gradient-to-b from-[#422F91] to-[#2C1F6B] px-4 py-6 text-white">
@@ -149,7 +159,7 @@ export default function SalaVisita() {
               <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" aria-hidden />
               <h1 className="mt-3 text-lg font-extrabold">Chamada encerrada</h1>
               <p className="mt-1 text-sm text-[#5B5675]">
-                {corretor ? 'Agora conte no app como foi a visita: o closer recebe na hora.' : equipe ? 'Você saiu da sala.' : `Obrigado, ${info.cliente}! A MeMude segue com você pelo WhatsApp.`}
+                {corretor ? 'Agora conte no app como foi a visita: a equipe da MeMude recebe na hora.' : equipe ? 'Você saiu da sala.' : `Obrigado, ${info.cliente}! A MeMude segue com você pelo WhatsApp.`}
               </p>
               <div className="mt-5 flex flex-col gap-2">
                 {corretor && <a href="/app" className="rounded-2xl bg-[#E92662] px-5 py-3 text-center font-bold text-white">Contar como foi a visita</a>}

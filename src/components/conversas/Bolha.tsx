@@ -49,13 +49,13 @@ function PlayerAudio({ src, segundos, transcricao, minha }: { src?: string; segu
       <div className="flex items-center gap-2.5">
         <button type="button" onClick={alternar} disabled={!src} aria-label={tocando ? 'Pausar áudio' : 'Ouvir áudio'}
           className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-50',
-            minha ? 'bg-white/20 text-white' : 'bg-primary text-primary-foreground')}>
+            'bg-primary text-primary-foreground')}>
           {!src ? <Loader2 className="h-4 w-4 animate-spin" /> : tocando ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
         </button>
         <div className="min-w-0 flex-1">
           <input type="range" min={0} max={total || 1} step={0.1} value={pos} aria-label="Posição do áudio"
             onChange={(e) => { const v = Number(e.target.value); setPos(v); if (ref.current) ref.current.currentTime = v; }}
-            className={cn('h-1 w-full cursor-pointer appearance-none rounded-full', minha ? 'accent-white' : 'accent-primary')}
+            className={cn('h-1 w-full cursor-pointer appearance-none rounded-full', 'accent-primary')}
             style={{ background: `linear-gradient(to right, currentColor ${pct}%, rgb(148 163 184 / 0.4) ${pct}%)` }} />
           <div className="mt-1 flex justify-between text-[11px] tabular-nums opacity-75">
             <span>{duracao(tocando || pos ? pos : total)}</span>
@@ -70,7 +70,7 @@ function PlayerAudio({ src, segundos, transcricao, minha }: { src?: string; segu
           onLoadedMetadata={(e) => { if (Number.isFinite(e.currentTarget.duration)) setTotal(e.currentTarget.duration); }} />
       )}
       {transcricao && (
-        <p className={cn('mt-2 border-t pt-1.5 text-[13px] italic leading-snug', minha ? 'border-white/20' : 'border-border')}>
+        <p className={cn('mt-2 border-t pt-1.5 text-[13px] italic leading-snug', 'border-border')}>
           “{transcricao}”
         </p>
       )}
@@ -111,7 +111,7 @@ function Midia({ m, minha }: { m: MensagemLocal; minha: boolean }) {
   // documento
   return (
     <a href={src} target="_blank" rel="noopener noreferrer" download={m.midia_nome ?? undefined}
-      className={cn('flex w-64 max-w-full items-center gap-3 rounded-lg p-2.5 transition', minha ? 'bg-white/15 hover:bg-white/25' : 'bg-muted hover:bg-muted-dark/40')}>
+      className={cn('flex w-64 max-w-full items-center gap-3 rounded-lg p-2.5 transition', minha ? 'bg-card/70 hover:bg-card' : 'bg-muted hover:bg-muted-dark/40')}>
       <FileText className="h-8 w-8 shrink-0 opacity-80" aria-hidden />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{m.midia_nome ?? 'Documento'}</span>
@@ -131,7 +131,7 @@ interface Props {
   reenviando?: boolean;
 }
 
-/** Uma mensagem da conversa: cliente à esquerda, equipe à direita, nota interna em amarelo no centro. */
+/** Uma mensagem da conversa: cliente à esquerda, equipe à direita (lilás com texto escuro), nota interna em amarelo no centro. */
 export const Bolha = memo(function Bolha({ m, citada, mostrarAutor, aoResponder, aoReenviar, reenviando }: Props) {
   if (m.tipo === 'sistema') {
     return <div className="my-2 text-center"><span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">{m.texto}</span></div>;
@@ -160,13 +160,13 @@ export const Bolha = memo(function Bolha({ m, citada, mostrarAutor, aoResponder,
     <div className={cn('group my-0.5 flex items-end gap-1', minha ? 'justify-end' : 'justify-start')}>
       {minha && aoResponder && m.wa_id && (
         <button type="button" onClick={() => aoResponder(m)} aria-label="Responder esta mensagem"
-          className="mb-2 rounded-full p-1.5 text-muted-foreground opacity-0 transition hover:bg-muted group-hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-40">
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted focus-visible:opacity-100 [@media(pointer:fine)]:opacity-0 [@media(pointer:fine)]:group-hover:opacity-100">
           <Reply className="h-4 w-4" />
         </button>
       )}
       <div className={cn(
         'relative max-w-[82%] rounded-[18px] px-3 py-1.5 text-[15px] leading-snug sm:max-w-[68%]',
-        minha ? 'rounded-br-md bg-primary text-primary-foreground' : 'rounded-bl-md border border-mm-borda-suave bg-card text-card-foreground',
+        minha ? 'rounded-br-md bg-mm-lilas text-foreground' : 'rounded-bl-md border border-mm-borda-suave bg-card text-card-foreground',
         m.status === 'erro' && 'ring-2 ring-mm-rosa',
         m.local && m.status === 'pendente' && 'opacity-80',
       )}>
@@ -174,7 +174,7 @@ export const Bolha = memo(function Bolha({ m, citada, mostrarAutor, aoResponder,
           <p className="mb-0.5 text-[11px] font-semibold opacity-80">{m.origem === 'celular' ? 'Pelo celular do número' : m.autor_nome}</p>
         )}
         {citada && (
-          <div className={cn('mb-1.5 rounded-lg border-l-4 px-2 py-1 text-xs', minha ? 'border-white/60 bg-white/15' : 'border-primary bg-muted')}>
+          <div className={cn('mb-1.5 rounded-lg border-l-4 px-2 py-1 text-xs', minha ? 'border-primary bg-card/70' : 'border-primary bg-muted')}>
             <p className="font-semibold">{citada.direcao === 'entrada' ? 'Cliente' : (citada.autor_nome?.split(' ')[0] ?? 'Equipe')}</p>
             <p className="line-clamp-2 opacity-80">{semAssinatura(citada.texto) || (citada.tipo === 'audio' ? 'Áudio' : 'Anexo')}</p>
           </div>
@@ -183,15 +183,15 @@ export const Bolha = memo(function Bolha({ m, citada, mostrarAutor, aoResponder,
         {m.tipo === 'contato' && <User className="mb-1 h-4 w-4" aria-hidden />}
         {temMidia && <div className={cn(texto && 'mb-1')}><Midia m={m} minha={minha} /></div>}
         {texto && <TextoFormatado texto={texto} />}
-        <div className={cn('mt-0.5 flex items-center justify-end gap-1 text-[11px] tabular-nums', minha ? 'text-primary-foreground/75' : 'text-muted-foreground')}>
+        <div className={cn('mt-0.5 flex items-center justify-end gap-1 text-[11px] tabular-nums', 'text-muted-foreground')}>
           <span>{horaCurta(m.criado_em)}</span>
-          {minha && <Tiques status={m.status} className={m.status === 'lida' ? 'text-sky-300' : undefined} />}
+          {minha && <Tiques status={m.status} />}
         </div>
         {m.status === 'erro' && (
-          <div className="mt-1 flex items-center gap-2 border-t border-white/20 pt-1 text-xs">
+          <div className="mt-1 flex items-center gap-2 border-t border-mm-borda-rosa pt-1 text-[13px] text-mm-rosa-texto">
             <span className="flex-1">{m.erro ?? 'Não enviada'}</span>
             {aoReenviar && (m.status === 'erro') && (
-              <Button size="sm" variant="acao" className="h-7 px-2.5 text-xs" disabled={reenviando} onClick={() => aoReenviar(m)}>
+              <Button variant="contorno" className="h-11 shrink-0 px-3 text-[13px]" disabled={reenviando} onClick={() => aoReenviar(m)}>
                 {reenviando ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCcw className="h-3 w-3" />} Tentar de novo
               </Button>
             )}
@@ -200,7 +200,7 @@ export const Bolha = memo(function Bolha({ m, citada, mostrarAutor, aoResponder,
       </div>
       {!minha && aoResponder && m.wa_id && (
         <button type="button" onClick={() => aoResponder(m)} aria-label="Responder esta mensagem"
-          className="mb-2 rounded-full p-1.5 text-muted-foreground opacity-0 transition hover:bg-muted group-hover:opacity-100 focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-40">
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted focus-visible:opacity-100 [@media(pointer:fine)]:opacity-0 [@media(pointer:fine)]:group-hover:opacity-100">
           <Reply className="h-4 w-4" />
         </button>
       )}

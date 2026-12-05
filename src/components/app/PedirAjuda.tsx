@@ -27,10 +27,9 @@ export function PedirAjuda({ aberto, aoFechar, conversaId }: { aberto: boolean; 
   const [texto, setTexto] = useState('');
   const [agora, setAgora] = useState(false);
 
-  useEffect(() => {
-    if (aberto) { setCliente(conversaId ?? ''); return; }
-    setAssunto(null); setTexto(''); setAgora(false);
-  }, [aberto, conversaId]);
+  // Limpa só quando a pessoa fecha ou envia: se a gaveta só esperou por baixo de um chamado de cliente novo, volta como estava
+  const fechar = () => { setAssunto(null); setTexto(''); setAgora(false); setCliente(''); aoFechar(); };
+  useEffect(() => { if (aberto) setCliente((c) => c || (conversaId ?? '')); }, [aberto, conversaId]);
 
   const enviar = useMutation({
     mutationFn: async () => {
@@ -39,12 +38,12 @@ export function PedirAjuda({ aberto, aoFechar, conversaId }: { aberto: boolean; 
       });
       if (error) throw error;
     },
-    onSuccess: () => { toast.success('Pedido enviado. O closer foi avisado e vai falar com você.'); aoFechar(); },
+    onSuccess: () => { toast.success('Pedido enviado. O closer foi avisado e vai falar com você.'); fechar(); },
     onError: (e) => toast.error(mensagemErro(e)),
   });
 
   return (
-    <Drawer open={aberto} onOpenChange={(o) => !o && aoFechar()}>
+    <Drawer open={aberto} onOpenChange={(o) => !o && fechar()}>
       <DrawerContent className="tema-memude max-h-[92dvh] bg-card">
         <div className="overflow-y-auto px-5 pb-6 pt-2">
           <DrawerTitle className="text-xl">Pedir ajuda ao closer</DrawerTitle>

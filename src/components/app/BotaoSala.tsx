@@ -1,24 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, Video } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
-
-const ABRE_ANTES_MIN = 15;
-const FECHA_DEPOIS_MIN = 180;
+import { useAgora } from '@/hooks/conversas/useAgora';
+import { FUSO, instanteFortaleza, MINUTO, SALA_ABRE_ANTES_MIN as ABRE_ANTES_MIN, SALA_FECHA_DEPOIS_MIN as FECHA_DEPOIS_MIN } from '@/lib/conversas/agenda';
 
 /** Botão "Entrar na sala" da visita online: libera 15 min antes do horário e leva à Sala MeMude com o link do corretor. */
 export function BotaoSala({ visitaId, data, hora, className }: { visitaId: string; data: string; hora: string; className?: string }) {
   const navigate = useNavigate();
-  const [agora, setAgora] = useState(Date.now());
+  const agora = useAgora(30_000);
   const [abrindo, setAbrindo] = useState(false);
-  useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 30_000); return () => clearInterval(t); }, []);
 
-  const inicio = new Date(`${data}T${String(hora).slice(0, 5)}:00-03:00`).getTime();
-  const abre = inicio - ABRE_ANTES_MIN * 60_000;
-  const liberada = agora >= abre && agora <= inicio + FECHA_DEPOIS_MIN * 60_000;
-  const abreAs = new Date(abre).toLocaleTimeString('pt-BR', { timeZone: 'America/Fortaleza', hour: '2-digit', minute: '2-digit' });
+  const inicio = instanteFortaleza(data, hora);
+  const abre = inicio - ABRE_ANTES_MIN * MINUTO;
+  const liberada = agora >= abre && agora <= inicio + FECHA_DEPOIS_MIN * MINUTO;
+  const abreAs = new Date(abre).toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' });
 
   const entrar = async () => {
     setAbrindo(true);
@@ -29,7 +27,7 @@ export function BotaoSala({ visitaId, data, hora, className }: { visitaId: strin
     navigate(new URL(link).pathname);
   };
 
-  if (agora > inicio + FECHA_DEPOIS_MIN * 60_000) return null;
+  if (agora > inicio + FECHA_DEPOIS_MIN * MINUTO) return null;
   return (
     <button type="button" onClick={entrar} disabled={!liberada || abrindo}
       className={cn('flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-extrabold transition',

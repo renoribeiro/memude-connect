@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Building2, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AvatarContato } from '@/components/conversas/pecas';
+import { useAgora } from '@/hooks/conversas/useAgora';
 import type { Convite } from '@/lib/conversas/tipos';
 import { Simbolo } from './Marca';
 
@@ -57,9 +58,11 @@ export function BarraPrazo({ fracao, claro = false }: { fracao: number; claro?: 
  * Cartão do chamado no formato de notificação "ao vivo" (como o aviso de corrida chegando):
  * marca, quem quer visitar o quê, quando e onde, foto do empreendimento com o rosto do cliente e o prazo correndo.
  */
-export function CartaoChamado({ convite, agora, aoAbrir, quantos = 1 }: {
-  convite: Convite; agora: number; aoAbrir: () => void; quantos?: number;
+export function CartaoChamado({ convite, aoAbrir, quantos = 1 }: {
+  convite: Convite; aoAbrir: () => void; quantos?: number;
 }) {
+  // O relógio de segundos fica só aqui (não redesenha a tela Início inteira a cada segundo)
+  const agora = useAgora(1000);
   const p = prazoDoChamado(convite, agora);
   const primeiro = convite.lead_nome?.split(' ')[0] ?? 'Cliente';
   return (

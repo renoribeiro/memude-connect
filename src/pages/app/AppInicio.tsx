@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Bell, BellRing, Check, ChevronRight, Loader2, MapPin, MessageCircle, Navigation, Star } from 'lucide-react';
+import { Bell, Check, ChevronRight, Loader2, MapPin, MessageCircle, Navigation, Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -9,23 +9,25 @@ import { supabase } from '@/integrations/supabase/client';
 import { FalhaCarregar } from '@/components/app/ui';
 import { Marca } from '@/components/app/Marca';
 import { CartaoChamado, FotoEmpreendimento, quandoCurto } from '@/components/app/Chamado';
+import { AvisoNotificacoes } from '@/components/app/AvisoNotificacoes';
 import { AvatarContato, Temperatura } from '@/components/conversas/pecas';
 import { useAuth } from '@/hooks/useAuth';
 import { useConvites } from '@/hooks/conversas/useConvites';
 import { useAgora } from '@/hooks/conversas/useAgora';
-import { usePush } from '@/hooks/conversas/usePush';
 import { useIniciarConversa } from '@/hooks/conversas/dados';
 import { useAtividades, useConcluirAtividade, useMinhasVisitas, useVisitasParaContar, type MinhaVisita, type VisitaParaContar } from '@/hooks/conversas/app';
-import { ComoFoiVisita } from '@/components/app/ComoFoiVisita';
-import { diaRotulo, hojeISO, horaDe, isoDoInstante, periodoDoDia, plural } from '@/lib/conversas/agenda';
+import {
+  diaRotulo, hojeISO, horaDe, instanteFortaleza, isoDoInstante, MINUTO, periodoDoDia, plural, PROXIMA_PRESENCIAL_ATE_MIN, SALA_FECHA_DEPOIS_MIN, UM_DIA,
+} from '@/lib/conversas/agenda';
 import { minutosEsperando, nivelEspera, nomeDaConversa } from '@/lib/conversas/formato';
 import type { ConversaItem } from '@/lib/conversas/tipos';
 import { BotaoSala } from '@/components/app/BotaoSala';
 
-const UM_DIA = 86_400_000;
 const nomeLead = (v: MinhaVisita) => (v.leads as { nome?: string } | null)?.nome ?? 'Cliente';
 const emp = (v: MinhaVisita) => v.empreendimentos as { nome?: string; imagem_url?: string | null } | null;
-const inicioDa = (v: MinhaVisita) => new Date(`${v.data_visita}T${String(v.horario_visita).slice(0, 5)}:00-03:00`).getTime();
+const inicioDa = (v: Pick<MinhaVisita, 'data_visita' | 'horario_visita'>) => instanteFortaleza(v.data_visita, String(v.horario_visita));
+// O cartão da próxima visita fica até a sala fechar (online) ou 1 hora depois do início (presencial)
+const fimDoCartao = (v: MinhaVisita) => inicioDa(v) + (v.online ? SALA_FECHA_DEPOIS_MIN : PROXIMA_PRESENCIAL_ATE_MIN) * MINUTO;
 
 function faltaPara(ms: number) {
   if (ms <= 0) return 'agora';
@@ -59,21 +61,20 @@ function Secao({ titulo, extra, children, acao }: { titulo: string; extra?: stri
  * Quem chama agora, a próxima visita com a foto do imóvel, quem está esperando resposta,
  * quem já visitou e precisa de um próximo passo, e o que fazer hoje.
  */
-export default function AppInicio({ conversas, carregando, erro, tentar }: {
+export default function AppInicio({ conversas, carregando, erro, tentar, aoContar }: {
   conversas: ConversaItem[]; carregando?: boolean; erro?: boolean; tentar?: () => void;
+  /** Abre a gaveta única "Como foi a visita?" (fica no AppCorretor). */
+  aoContar?: (v: VisitaParaContar) => void;
 }) {
-  const { profile } = useAuth();
+  const { profile, isCorretor } = useAuth();
   const navigate = useNavigate();
   const agora = useAgora(30_000);
-  const agoraSeg = useAgora(1000);
-  const push = usePush();
   const iniciar = useIniciarConversa();
   const { data: convites = [] } = useConvites(false);
   const { data: atividades = [], isLoading: carregandoAtiv } = useAtividades();
   const { data: visitas = [], isLoading: carregandoVis, isError: erroVis, refetch: recarregarVis } = useMinhasVisitas();
   const concluir = useConcluirAtividade();
-  const { data: paraContar = [] } = useVisitasParaContar();
-  const [contando, setContando] = useState<VisitaParaContar | null>(null);
+  const { data: paraContarTodas = [] } = useVisitasParaContar();
   const { data: nota } = useQuery({
     queryKey: ['conversas', 'minha-nota', profile?.id],
     enabled: !!profile?.id,
@@ -92,9 +93,12 @@ export default function AppInicio({ conversas, carregando, erro, tentar }: {
   const posVisita = useMemo(() => conversas.filter((c) => c.etapa === 'visitou' && !c.aguardando_desde
     && (!c.ultima_mensagem_em || agora - new Date(c.ultima_mensagem_em).getTime() > UM_DIA))
     .sort((a, b) => (a.ultima_mensagem_em ?? '').localeCompare(b.ultima_mensagem_em ?? '')).slice(0, 3), [conversas, agora]);
-  const futuras = useMemo(() => visitas.filter((v) => v.status !== 'aguardando_corretor' && inicioDa(v) + 60 * 60_000 > agora), [visitas, agora]);
+  const futuras = useMemo(() => visitas.filter((v) => v.status !== 'aguardando_corretor' && fimDoCartao(v) > agora), [visitas, agora]);
   const proxima = futuras[0];
   const depois = futuras.slice(1, 6);
+  // "Como foi": só do corretor, só depois do horário marcado e sem repetir a visita que ainda está no cartão da próxima
+  const paraContar = useMemo(() => (isCorretor ? paraContarTodas.filter((v) => inicioDa(v) <= agora && v.id !== proxima?.id) : []),
+    [isCorretor, paraContarTodas, agora, proxima?.id]);
   const tarefas = useMemo(() => atividades.filter((a) => isoDoInstante(a.disponivel_em) <= hoje)
     .sort((a, b) => a.vence_em.localeCompare(b.vence_em)).slice(0, 5), [atividades, hoje]);
 
@@ -148,20 +152,13 @@ export default function AppInicio({ conversas, carregando, erro, tentar }: {
         {/* Chamado chegando: o cartão "ao vivo" */}
         {convite && (
           <div className="px-5">
-            <CartaoChamado convite={convite} agora={agoraSeg} quantos={convites.length}
+            <CartaoChamado convite={convite} quantos={convites.length}
               aoAbrir={() => navigate({ search: `?convite=${convite.convite_id}` })} />
           </div>
         )}
 
-        {(push.estado === 'inativo' || push.estado === 'instalar') && (
-          <div className="mx-5 flex items-center gap-3 rounded-2xl border border-mm-borda-rosa bg-mm-rosa-palido p-3">
-            <BellRing className="h-5 w-5 shrink-0 text-mm-acao" aria-hidden />
-            <p className="flex-1 text-sm font-semibold leading-snug">
-              {push.estado === 'instalar' ? 'Instale o app (Compartilhar → Adicionar à Tela de Início) para o chamado tocar no seu celular.' : 'Ative as notificações para o chamado tocar no seu celular.'}
-            </p>
-            {push.estado === 'inativo' && <Button size="sm" variant="acao" onClick={push.ativar} disabled={push.ocupado}>Ativar</Button>}
-          </div>
-        )}
+        <AvisoNotificacoes />
+
 
         {erro && !conversas.length && <div className="px-5"><FalhaCarregar aoTentar={() => tentar?.()} /></div>}
 
@@ -179,7 +176,7 @@ export default function AppInicio({ conversas, carregando, erro, tentar }: {
                       <p className="truncate text-[15px] font-bold">{cliente}</p>
                       <p className="truncate text-[13px] text-muted-foreground">{e?.nome ?? 'Empreendimento'} · {quandoCurto(v.data_visita, String(v.horario_visita))}</p>
                     </div>
-                    <Button variant="acao" size="sm" className="h-10 shrink-0 px-4" onClick={() => setContando(v)}>Contar</Button>
+                    <Button variant="acao" size="sm" className="h-10 shrink-0 px-4" onClick={() => aoContar?.(v)}>Contar</Button>
                   </li>
                 );
               })}
@@ -352,7 +349,6 @@ export default function AppInicio({ conversas, carregando, erro, tentar }: {
 
         {carregando && !conversas.length && <div className="px-5"><Skeleton className="h-16 w-full rounded-2xl" /></div>}
       </div>
-      <ComoFoiVisita visita={contando} aberto={!!contando} aoFechar={() => setContando(null)} />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ChevronRight, type LucideIcon } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ArrowLeft, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /** Peças do app do corretor, no mesmo padrão do app MeMude Corretor. */
@@ -58,43 +58,6 @@ export function Bloco({ titulo, extra, children, className, semPadding }: {
       {children}
     </section>
   );
-}
-
-/** Título de seção com link rosa à direita ("Ver todos >"). */
-export function TituloSecao({ titulo, acao, para }: { titulo: string; acao?: string; para?: string }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <h2 className="text-lg leading-tight">{titulo}</h2>
-      {acao && para && (
-        <Link to={para} className="inline-flex shrink-0 items-center gap-0.5 text-sm font-bold text-mm-acao">
-          {acao} <ChevronRight className="h-4 w-4" aria-hidden />
-        </Link>
-      )}
-    </div>
-  );
-}
-
-/** Atalho em quadrado colorido (rosa-claro ou lilás), como no Início do app de referência. */
-export function Atalho({ icone: Icone, rotulo, tom, para, aoTocar, contador }: {
-  icone: LucideIcon; rotulo: string; tom: 'rosa' | 'lilas'; para?: string; aoTocar?: () => void; contador?: number;
-}) {
-  const conteudo = (
-    <>
-      <span className={cn('relative flex h-14 w-14 items-center justify-center rounded-2xl',
-        tom === 'rosa' ? 'bg-mm-rosa-claro text-mm-acao' : 'bg-mm-lilas text-primary')}>
-        <Icone className="h-6 w-6" strokeWidth={1.8} aria-hidden />
-        {!!contador && (
-          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-mm-acao px-1 text-[11px] font-extrabold text-white">
-            {contador > 99 ? '99+' : contador}
-          </span>
-        )}
-      </span>
-      <span className="text-[13px] font-semibold text-foreground">{rotulo}</span>
-    </>
-  );
-  const classe = 'flex flex-col items-center gap-2 rounded-2xl py-1 transition active:scale-95';
-  return para ? <Link to={para} className={classe}>{conteudo}</Link>
-    : <button type="button" onClick={aoTocar} className={classe}>{conteudo}</button>;
 }
 
 /** Topo de tela interna: voltar + título (Imóveis, Respostas…). */

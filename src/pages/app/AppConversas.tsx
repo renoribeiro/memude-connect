@@ -9,7 +9,7 @@ import { Topo } from '@/components/app/Topo';
 import { Vazio } from '@/components/app/ui';
 import { ItemConversa } from '@/components/conversas/ListaConversas';
 import { useAgora } from '@/hooks/conversas/useAgora';
-import { useListaConversas } from '@/hooks/conversas/dados';
+import { LIMITE_LISTA, useListaConversas } from '@/hooks/conversas/dados';
 import { nomeDaConversa } from '@/lib/conversas/formato';
 import type { ConversaItem } from '@/lib/conversas/tipos';
 
@@ -92,6 +92,11 @@ export default function AppConversas({ conversas, carregando, erro, tentar, ativ
             texto={filtro === 'arquivadas' && !busca ? 'Conversas arquivadas voltam sozinhas quando o cliente escreve.'
               : filtro === 'todas' && !busca ? 'Quando você aceitar um cliente novo, a conversa dele aparece aqui.' : 'Volte para "Todas" para ver seus clientes.'} />
         ) : lista.map((c) => <ItemConversa key={c.id} c={c} ativa={c.id === ativaId} agora={agora} semDono aoAbrir={(id) => navigate(`/app/c/${id}`)} />)}
+        {!carregandoLista && (verArquivadas ? arquivadas : conversas).length >= LIMITE_LISTA && (
+          <p className="px-5 py-4 text-center text-[13px] text-muted-foreground">
+            Mostrando as {LIMITE_LISTA} conversas mais recentes. As mais antigas voltam para cá quando o cliente escreve.
+          </p>
+        )}
       </div>
     </>
   );

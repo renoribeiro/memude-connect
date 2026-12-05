@@ -56,7 +56,7 @@ export default function AppAgenda() {
             <Bloco titulo="Atividades" extra={atrasadas ? <span className="font-bold text-mm-rosa-texto">{plural(atrasadas, 'atrasada', 'atrasadas')}</span> : undefined} semPadding>
               {carregandoAtiv ? <div className="px-4 pb-4"><Skeleton className="h-14 w-full rounded-xl" /></div>
                 : erroAtiv && !atividades.length ? <div className="px-4 pb-4"><FalhaCarregar aoTentar={() => recarregarAtiv()} /></div>
-                  : !atividades.length ? (
+                  : !deHoje.length ? (
                     <p className="flex items-center gap-2 px-4 pb-4 text-sm font-semibold text-mm-sucesso"><PartyPopper className="h-4 w-4" aria-hidden /> Nada pendente.</p>
                   ) : (
                     <ul className="divide-y divide-mm-borda-suave">

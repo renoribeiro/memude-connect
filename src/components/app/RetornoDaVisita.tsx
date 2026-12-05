@@ -16,7 +16,7 @@ const nomeLead = (v: VisitaParaContar) => (v.leads as { nome?: string } | null)?
  * Cobrança: só para corretor, 1 hora depois do início; nunca cobre uma conversa aberta (lá vira uma faixa no topo).
  */
 export function RetornoDaVisita({ contando, aoFecharContando, pausado, noChat, aoPedirAjuda }: {
-  /** Visita escolhida no Início ("Contar"). */
+  /** Visita escolhida no Início ("Contar como foi"). */
   contando: VisitaParaContar | null; aoFecharContando: () => void;
   /** Chamado de cliente novo ou ajuda na tela: a gaveta espera e volta depois. */
   pausado: boolean;
@@ -60,9 +60,9 @@ export function RetornoDaVisita({ contando, aoFecharContando, pausado, noChat, a
     <>
       {faixa && (
         <div role="status" className="flex shrink-0 items-center gap-3 border-b border-mm-borda-rosa bg-mm-rosa-palido px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
-          <ClipboardCheck className="h-5 w-5 shrink-0 text-mm-acao" aria-hidden />
+          <ClipboardCheck className="h-5 w-5 shrink-0 text-mm-rosa-texto" aria-hidden />
           <p className="min-w-0 flex-1 text-[13px] font-semibold leading-snug">Falta contar como foi a visita com {nomeLead(cobrar)}.</p>
-          <Button size="sm" variant="acao" className="shrink-0" onClick={() => setAbrirDaFaixa(true)}>Contar</Button>
+          <Button variant="contorno" className="h-11 shrink-0 px-4" onClick={() => setAbrirDaFaixa(true)}>Contar como foi</Button>
         </div>
       )}
       <ComoFoiVisita visita={visita} aberto={aberto} aoFechar={fechar} obrigatorio={obrigatorio}

@@ -7,7 +7,7 @@ import { useListaConversas, useTempoRealConversas } from '@/hooks/conversas/dado
 import { useConvites } from '@/hooks/conversas/useConvites';
 import { useMensagensDoServiceWorker } from '@/hooks/conversas/usePush';
 import { ConviteNovo } from '@/components/app/ConviteNovo';
-import { BotaoAjuda, PedirAjuda } from '@/components/app/PedirAjuda';
+import { PedirAjuda } from '@/components/app/PedirAjuda';
 import { RetornoDaVisita } from '@/components/app/RetornoDaVisita';
 import type { VisitaParaContar } from '@/hooks/conversas/app';
 import { useTelaLarga } from '@/hooks/useTelaLarga';
@@ -52,8 +52,8 @@ function ConversasDuasColunas(props: Lista) {
         {id ? <AppChat key={id} /> : (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-mm-lilas text-primary"><MessagesSquare className="h-8 w-8" aria-hidden /></span>
-            <p className="text-lg font-bold">Escolha uma conversa</p>
-            <p className="max-w-xs text-sm text-muted-foreground">Seus clientes aparecem à esquerda. As mensagens saem pelo WhatsApp da MeMude.</p>
+            <p className="text-[18px] font-bold">Escolha uma conversa</p>
+            <p className="max-w-xs text-[15px] text-muted-foreground">Seus clientes aparecem à esquerda. As mensagens saem pelo WhatsApp da MeMude.</p>
           </div>
         )}
       </div>
@@ -114,7 +114,7 @@ export default function AppCorretor() {
 
   return (
     // Celular: tela cheia. Tablet: moldura de celular centralizada. Computador: menu lateral + conteúdo na largura certa.
-    <div className="tema-memude relative flex h-[100dvh] overflow-hidden bg-background text-foreground md:max-lg:sombra-elevada md:max-lg:mx-auto md:max-lg:max-w-[480px] md:max-lg:border-x md:max-lg:border-mm-borda-suave">
+    <div className="tema-memude relative flex h-[100dvh] overflow-hidden bg-background text-foreground md:max-lg:sombra-flutuante md:max-lg:mx-auto md:max-lg:max-w-[480px] md:max-lg:border-x md:max-lg:border-mm-borda-suave">
       {larga && <MenuLateral abas={ABAS} naoLidas={naoLidas} aoPedirAjuda={() => setAjuda(true)} />}
       <div className="relative flex min-w-0 flex-1 flex-col">
       <RetornoDaVisita contando={contando} aoFecharContando={fecharContando} noChat={noChat} aoPedirAjuda={() => setAjuda(true)}
@@ -126,7 +126,7 @@ export default function AppCorretor() {
             <Route path="conversas" element={larga ? <ConversasDuasColunas {...lista} /> : <AppConversas {...lista} />} />
             <Route path="c/:id" element={larga ? <ConversasDuasColunas {...lista} /> : <AppChat />} />
             <Route path="agenda" element={<AppAgenda />} />
-            <Route path="clientes" element={<AppClientes {...lista} />} />
+            <Route path="clientes" element={<AppClientes />} />
             <Route path="imoveis" element={<AppImoveis />} />
             <Route path="perfil" element={<AppPerfil />} />
             <Route path="comissoes" element={<AppComissoes />} />
@@ -139,9 +139,6 @@ export default function AppCorretor() {
         </Suspense>
       </main>
 
-      {!noChat && !larga && (
-        <BotaoAjuda aoTocar={() => setAjuda(true)} className="absolute bottom-[calc(80px+env(safe-area-inset-bottom))] right-4 z-30" />
-      )}
       <PedirAjuda aberto={ajuda && !conviteNaTela} aoFechar={() => setAjuda(false)} />
 
       {!noChat && !larga && (
@@ -155,7 +152,7 @@ export default function AppCorretor() {
                   <a.icone className="h-6 w-6" strokeWidth={isActive ? 2 : 1.8} aria-hidden />
                   {a.rotulo}
                   {a.to === '/app/conversas' && naoLidas > 0 && (
-                    <span className="absolute right-[calc(50%-1.5rem)] top-2.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-mm-acao px-1 text-[10px] font-extrabold text-white">
+                    <span className="absolute right-[calc(50%-1.5rem)] top-2.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-extrabold text-primary-foreground">
                       {naoLidas}
                     </span>
                   )}

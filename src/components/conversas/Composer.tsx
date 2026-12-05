@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
-  FileText, Mic, Paperclip, SendHorizontal, Smile, Sparkles, StickyNote, Trash2, X, Zap,
+  FileText, Mic, Paperclip, SendHorizontal, Smile, StickyNote, Trash2, X, Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -11,6 +11,7 @@ import { duracao, semAssinatura, tamanhoArquivo } from '@/lib/conversas/formato'
 import type { MensagemLocal, Sugestao } from '@/lib/conversas/tipos';
 import { useDecidirSugestao, useEnviarMensagem, useRespostasRapidas } from '@/hooks/conversas/dados';
 import { useGravador } from '@/hooks/conversas/useGravador';
+import { RotuloIA } from './pecas';
 
 const EMOJIS = ['😊', '😀', '😄', '🙂', '😉', '😍', '🥰', '🤩', '😅', '😂', '🙏', '👍', '👏', '🙌', '💪', '🤝', '👋', '✅', '✔️', '❤️', '💜', '💙', '🔥', '⭐', '✨', '🎉', '🥳', '🏠', '🏡', '🏢', '🔑', '📍', '📅', '🕐', '📄', '📎', '📸', '🎥', '📞', '💬', '💰', '💵', '📈', '🚗', '🌊', '☀️', '🌳', '👀', '🤔', '😮', '😢', '😔', '🙃', '😎', '🤗', '👌', '☝️', '👉', '⬇️', '❗', '❓', '⏳', '🎁', '🍀'];
 
@@ -25,12 +26,26 @@ interface Props {
   sugestao?: Sugestao | null;
   permitirNota?: boolean;
   compacto?: boolean;
+  /**
+   * Nota interna ligada de fora (app do corretor: liga pelo menu, longe do polegar). Com isto, o botão de nota
+   * some da caixa de texto e aparece a faixa "Nota interna: o cliente NÃO vê".
+   */
+  notaControlada?: boolean;
+  aoSairNota?: () => void;
+  /** Texto para pôr na caixa (ex.: modelo de apresentação); muda quando  muda. */
+  preencher?: { texto: string; n: number } | null;
 }
 
-export function Composer({ conversaId, podeResponder, bloqueio, respondeA, limparResposta, sugestao, permitirNota = true, compacto }: Props) {
+export function Composer({ conversaId, podeResponder, bloqueio, respondeA, limparResposta, sugestao, permitirNota = true, compacto, notaControlada, aoSairNota, preencher }: Props) {
   const chaveRascunho = `memude:rascunho:${conversaId}`;
   const [texto, setTexto] = useState(() => sessionStorage.getItem(chaveRascunho) ?? '');
-  const [nota, setNota] = useState(false);
+  const [notaLocal, setNotaLocal] = useState(false);
+  const controlada = notaControlada !== undefined;
+  const nota = controlada ? !!notaControlada : notaLocal;
+  const setNota = (v: boolean | ((a: boolean) => boolean)) => {
+    const novo = typeof v === 'function' ? v(nota) : v;
+    if (controlada) { if (!novo) aoSairNota?.(); } else setNotaLocal(novo);
+  };
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [previa, setPrevia] = useState<string | null>(null);
   const [indiceAtalho, setIndiceAtalho] = useState(0);
@@ -43,7 +58,13 @@ export function Composer({ conversaId, podeResponder, bloqueio, respondeA, limpa
   const grav = useGravador();
 
   // Rascunho por conversa
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao trocar de conversa
   useEffect(() => { setTexto(sessionStorage.getItem(chaveRascunho) ?? ''); setArquivo(null); setNota(false); }, [chaveRascunho]);
+  useEffect(() => {
+    if (!preencher) return;
+    setTexto(preencher.texto);
+    requestAnimationFrame(() => area.current?.focus());
+  }, [preencher]);
   useEffect(() => {
     if (texto) sessionStorage.setItem(chaveRascunho, texto); else sessionStorage.removeItem(chaveRascunho);
   }, [texto, chaveRascunho]);
@@ -90,7 +111,7 @@ export function Composer({ conversaId, podeResponder, bloqueio, respondeA, limpa
     limparResposta();
     area.current?.focus();
     enviar.mutate(pedido, {
-      onSuccess: () => { if (nota) toast.success('Nota salva (só a equipe vê)'); },
+      onSuccess: () => { if (nota) { toast.success('Nota salva (o cliente não vê)'); if (controlada) aoSairNota?.(); } },
       onError: () => { if (nota) setTexto(t); },
     });
   };
@@ -141,16 +162,24 @@ export function Composer({ conversaId, podeResponder, bloqueio, respondeA, limpa
 
       {respostaIA && !texto && !arquivo && !nota && (
         <div className="mb-2 flex items-start gap-2 rounded-[14px] bg-mm-lilas p-2 pl-3">
-          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+          <RotuloIA className="mt-0.5" />
           <p className="line-clamp-2 flex-1 text-sm text-foreground">{respostaIA}</p>
           <div className="flex shrink-0 gap-1">
-            <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => decidir.mutate({ id: sugestao!.id, aceitar: false })}
+            <Button size="sm" variant="ghost" className="h-11 px-3 text-[13px]" onClick={() => decidir.mutate({ id: sugestao!.id, aceitar: false })}
               aria-label="Descartar sugestão">Descartar</Button>
-            <Button size="sm" className="h-7 px-2.5 text-xs" onClick={() => {
+            <Button size="sm" variant="contorno" className="h-11 px-4 text-[13px]" onClick={() => {
               usarAtalho(respostaIA);
               decidir.mutate({ id: sugestao!.id, aceitar: true });
             }}>Usar</Button>
           </div>
+        </div>
+      )}
+
+      {nota && controlada && (
+        <div role="status" className="mb-2 flex items-center gap-2 rounded-[14px] border border-mm-alerta/30 bg-mm-alerta-fundo py-1 pl-3 pr-1 text-mm-alerta">
+          <StickyNote className="h-4 w-4 shrink-0" aria-hidden />
+          <p className="flex-1 text-[13px] font-extrabold">Nota interna: o cliente NÃO vê</p>
+          <Button variant="ghost" className="h-11 px-3 text-[13px] font-bold text-mm-alerta" onClick={() => setNota(false)}>Voltar para mensagem</Button>
         </div>
       )}
 
@@ -209,7 +238,7 @@ export function Composer({ conversaId, podeResponder, bloqueio, respondeA, limpa
           <div className="flex shrink-0 items-center">
             <Popover open={emojiAberto} onOpenChange={setEmojiAberto}>
               <PopoverTrigger asChild>
-                <Button size="icon" variant="ghost" className="h-10 w-10 rounded-full text-muted-foreground" aria-label="Emojis"><Smile className="h-5 w-5" /></Button>
+                <Button size="icon" variant="ghost" className={cn('h-10 w-10 rounded-full text-muted-foreground', compacto && '[@media(pointer:coarse)]:hidden')} aria-label="Emojis"><Smile className="h-5 w-5" /></Button>
               </PopoverTrigger>
               <PopoverContent side="top" align="start" className="tema-memude w-72 rounded-2xl p-2">
                 <div className="grid grid-cols-8 gap-0.5">
@@ -228,7 +257,8 @@ export function Composer({ conversaId, podeResponder, bloqueio, respondeA, limpa
                   onChange={(e) => { const f = e.target.files?.[0]; if (f) setArquivo(f); e.target.value = ''; }} />
               </>
             )}
-            {!compacto && (
+            {/* Respostas rápidas à vista também no celular */}
+            {!nota && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button size="icon" variant="ghost" className="h-10 w-10 rounded-full text-muted-foreground" onClick={() => { setTexto('/'); area.current?.focus(); }} aria-label="Respostas rápidas">
@@ -245,7 +275,7 @@ export function Composer({ conversaId, podeResponder, bloqueio, respondeA, limpa
               placeholder={nota ? 'Nota interna — o cliente não vê' : arquivo ? 'Legenda (opcional)' : compacto ? 'Mensagem' : 'Mensagem  ·  / para respostas rápidas'}
               aria-label={nota ? 'Nota interna' : 'Mensagem para o cliente'} maxLength={4000} enterKeyHint={ehToque() ? 'enter' : 'send'}
               className="max-h-40 min-h-[24px] w-full resize-none bg-transparent text-base leading-6 outline-none sm:text-[15px]" />
-            {permitirNota && (
+            {permitirNota && !controlada && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button type="button" onClick={() => setNota((v) => !v)} aria-pressed={nota} aria-label="Alternar nota interna"

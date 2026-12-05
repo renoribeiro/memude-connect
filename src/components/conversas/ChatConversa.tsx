@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowLeft, Loader2, Lock, WifiOff } from 'lucide-react';
+import { ArrowDown, ArrowLeft, Hand, Loader2, Lock, WifiOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -7,6 +7,7 @@ import { mesmoDia, separadorDia, telefoneLegivel } from '@/lib/conversas/formato
 import type { MensagemLocal } from '@/lib/conversas/tipos';
 import { useQueryClient } from '@tanstack/react-query';
 import { cc, useEnviarMensagem, useMarcarLida, useMensagens, useReenviar, useSugestoes } from '@/hooks/conversas/dados';
+import { useAuth } from '@/hooks/useAuth';
 import { Bolha } from './Bolha';
 import { Composer } from './Composer';
 import { AvatarContato, EtapaBadge } from './pecas';
@@ -30,13 +31,22 @@ interface Props {
   lerNoWhatsApp?: boolean;
   /** Conteúdo fixo no topo da conversa (ex.: resumo do atendimento anterior para o corretor). */
   topo?: ReactNode;
+  /** Nota interna ligada de fora (app do corretor, pelo menu). */
+  notaInterna?: boolean;
+  aoSairNota?: () => void;
+  /** Modelo de apresentação: aparece o cartão "Apresente-se" enquanto quem está logado não mandou nenhuma mensagem. */
+  apresentacao?: string | null;
 }
 
 const PERTO_DO_FIM = 160;
 
 export function ChatConversa({
   conversaId, nome, foto, telefone, etapa, numeroNome, numeroStatus, podeResponder, subtitulo, acoes, aoVoltar, aoAbrirFicha, compacto, lerNoWhatsApp, topo,
+  notaInterna, aoSairNota, apresentacao,
 }: Props) {
+  const { user } = useAuth();
+  const [preencher, setPreencher] = useState<{ texto: string; n: number } | null>(null);
+  const [semApresentar, setSemApresentar] = useState(false);
   const [limite, setLimite] = useState(120);
   const { data: msgs = [], isLoading, isFetching } = useMensagens(conversaId, limite);
   const { data: sugestoes = [] } = useSugestoes(conversaId);
@@ -51,7 +61,7 @@ export function ChatConversa({
   const qtdAnterior = useRef(0);
   const alturaAntes = useRef<number | null>(null);
 
-  useEffect(() => { setLimite(120); setRespondeA(null); setNovasAbaixo(0); noFim.current = true; qtdAnterior.current = 0; }, [conversaId]);
+  useEffect(() => { setLimite(120); setRespondeA(null); setNovasAbaixo(0); setPreencher(null); setSemApresentar(false); noFim.current = true; qtdAnterior.current = 0; }, [conversaId]);
 
   const porId = useMemo(() => new Map(msgs.map((m) => [m.id, m])), [msgs]);
   // Mensagens agrupadas por dia (cada grupo tem a sua data fixa no topo enquanto está na tela)
@@ -119,6 +129,9 @@ export function ChatConversa({
     enviar.mutate({ conversaId, texto: m.texto ?? undefined, arquivo: m.arquivo, duracaoS: m.duracao_s ?? undefined, respondeA: m.responde_a ? porId.get(m.responde_a) ?? null : null });
   };
   const desconectado = numeroStatus && numeroStatus !== 'aberto';
+  // Primeira mensagem: enquanto quem está logado não escreveu nada nesta conversa, sugere a apresentação
+  const mostrarApresentacao = !!apresentacao && podeResponder && !isLoading && !semApresentar && !preencher
+    && !msgs.some((m) => m.direcao === 'saida' && m.autor_id === user?.id);
   const variosAutores = useMemo(() => new Set(msgs.filter((m) => m.direcao === 'saida').map((m) => m.autor_id ?? m.origem)).size > 1, [msgs]);
 
   return (
@@ -195,6 +208,17 @@ export function ChatConversa({
             ))}
           </>
         )}
+        {mostrarApresentacao && (
+          <div className="mx-auto mt-3 max-w-md rounded-2xl border border-mm-borda-suave bg-card p-4">
+            <p className="flex items-center gap-2 text-[15px] font-extrabold"><Hand className="h-4 w-4 text-primary" aria-hidden /> Apresente-se</p>
+            <p className="mt-1 text-[13px] text-muted-foreground">Você ainda não falou com este cliente. Uma mensagem curta ajuda a começar bem:</p>
+            <p className="mt-2 whitespace-pre-wrap rounded-xl bg-mm-lilas p-3 text-[15px]">{apresentacao}</p>
+            <div className="mt-3 flex gap-2">
+              <Button variant="ghost" className="h-11 flex-1" onClick={() => setSemApresentar(true)}>Agora não</Button>
+              <Button variant="contorno" className="h-11 flex-1" onClick={() => setPreencher({ texto: apresentacao!, n: Date.now() })}>Usar esta mensagem</Button>
+            </div>
+          </div>
+        )}
         {novasAbaixo > 0 && (
           <button type="button" onClick={descer}
             className="sombra-flutuante sticky bottom-2 float-right mr-1 flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">
@@ -204,7 +228,7 @@ export function ChatConversa({
       </div>
 
       <Composer conversaId={conversaId} podeResponder={podeResponder} respondeA={respondeA} limparResposta={() => setRespondeA(null)}
-        sugestao={sugestaoResposta} compacto={compacto} />
+        sugestao={sugestaoResposta} compacto={compacto} notaControlada={notaInterna} aoSairNota={aoSairNota} preencher={preencher} />
     </div>
   );
 }

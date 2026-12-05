@@ -97,13 +97,13 @@ export function TrocarFoto({ nome }: { nome: string }) {
     }
   };
 
-  const opcao = 'flex w-full items-center gap-3 rounded-xl px-4 py-3.5 text-left text-[15px] font-bold active:bg-muted';
+  const opcao = 'flex min-h-[52px] w-full items-center gap-3 rounded-2xl px-4 py-3 text-left text-[15px] font-bold active:bg-muted';
   return (
     <>
       <button type="button" onClick={() => setAberto(true)} disabled={enviando} aria-label={foto ? 'Trocar minha foto' : 'Adicionar minha foto'}
         className="relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
         <AvatarContato nome={nome} chave={user?.id} foto={foto} tamanho="xl" />
-        <span className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-mm-rosa text-white ring-2 ring-card">
+        <span className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground ring-2 ring-card">
           {enviando ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Camera className="h-3.5 w-3.5" aria-hidden />}
         </span>
       </button>
@@ -111,7 +111,7 @@ export function TrocarFoto({ nome }: { nome: string }) {
       <input ref={camera} type="file" accept="image/*" capture="user" className="hidden" onChange={(e) => enviar(e.target.files?.[0])} />
       <Drawer open={aberto} onOpenChange={setAberto}>
         <DrawerContent className="tema-memude bg-card px-3 pb-6">
-          <DrawerTitle className="px-4 pt-3 text-lg">Sua foto de perfil</DrawerTitle>
+          <DrawerTitle className="px-4 pt-3 text-[18px] font-extrabold">Sua foto de perfil</DrawerTitle>
           <DrawerDescription className="px-4 pb-2 text-[13px]">Aparece no seu app e para a equipe MeMude. Use uma foto do rosto, de frente.</DrawerDescription>
           <button type="button" className={opcao} onClick={() => galeria.current?.click()}><ImagePlus className="h-5 w-5 text-primary" aria-hidden /> Escolher da galeria</button>
           <button type="button" className={opcao} onClick={() => camera.current?.click()}><Camera className="h-5 w-5 text-primary" aria-hidden /> Tirar uma foto agora</button>

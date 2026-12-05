@@ -21,8 +21,8 @@ export function GavetaAgenda({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
     <Drawer open={aberto} onOpenChange={(o) => !o && aoFechar()}>
       <DrawerContent className="tema-memude max-h-[92dvh] bg-card">
         <div className="overflow-y-auto px-5 pb-6 pt-2">
-          <DrawerTitle className="text-xl">Sincronizar agenda</DrawerTitle>
-          <DrawerDescription className="mb-4 mt-1 text-[14px]">Veja suas visitas e lembretes na agenda que você já usa.</DrawerDescription>
+          <DrawerTitle className="text-[18px] font-extrabold">Sincronizar agenda</DrawerTitle>
+          <DrawerDescription className="mb-4 mt-1 text-[15px]">Veja suas visitas e lembretes na agenda que você já usa.</DrawerDescription>
           <SincronizarAgenda visitas={lista} app />
         </div>
       </DrawerContent>

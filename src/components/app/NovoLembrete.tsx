@@ -49,29 +49,29 @@ export function NovoLembrete({ aberto, aoFechar, conversaId, nomeCliente }: {
     <Drawer open={aberto} onOpenChange={(v) => !v && aoFechar()}>
       <DrawerContent className="tema-memude max-h-[92dvh] bg-card">
         <div className="overflow-y-auto px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2">
-          <DrawerTitle className="text-xl font-extrabold tracking-[-0.01em]">Novo lembrete</DrawerTitle>
-          <DrawerDescription className="mt-0.5 text-sm">
+          <DrawerTitle className="text-[18px] font-extrabold tracking-[-0.01em]">Novo lembrete</DrawerTitle>
+          <DrawerDescription className="mt-0.5 text-[15px]">
             {nomeCliente ? `Para ${nomeCliente}. ` : ''}Vai para a sua Agenda e o celular avisa na hora.
           </DrawerDescription>
 
-          <label htmlFor="lembrete-titulo" className="mt-4 block text-sm font-bold">O que você precisa fazer?</label>
+          <label htmlFor="lembrete-titulo" className="mt-4 block text-[15px] font-bold">O que você precisa fazer?</label>
           <Input id="lembrete-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={200}
             placeholder="Ex.: ligar para saber o que achou da simulação" className="mt-1.5 h-12 text-base" />
           <div className="mt-2 flex flex-wrap gap-1.5">
             {SUGESTOES.map((s) => (
               <button key={s} type="button" onClick={() => setTitulo(s)}
-                className={cn('rounded-full border px-3 py-1 text-[13px] font-semibold', titulo === s ? 'border-primary bg-mm-lilas text-primary' : 'border-mm-borda-suave')}>
+                className={cn('h-11 rounded-full border px-4 text-[13px] font-semibold', titulo === s ? 'border-primary bg-mm-lilas text-primary' : 'border-mm-borda-suave')}>
                 {s}
               </button>
             ))}
           </div>
 
-          <p className="mt-4 text-sm font-bold">Quando?</p>
+          <p className="mt-4 text-[15px] font-bold">Quando?</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {atalhos.map((a) => (
               <button key={a.rotulo} type="button" onClick={() => { setDia(a.dia); setHora(a.hora); }}
-                className={cn('rounded-full border px-3 py-1.5 text-[13px] font-semibold',
-                  dia === a.dia && hora === a.hora ? 'border-primary bg-primary text-white' : 'border-mm-borda-suave')}>
+                className={cn('h-11 rounded-full border px-4 text-[13px] font-semibold',
+                  dia === a.dia && hora === a.hora ? 'border-primary bg-mm-lilas text-primary' : 'border-mm-borda-suave')}>
                 {a.rotulo}
               </button>
             ))}
@@ -80,9 +80,9 @@ export function NovoLembrete({ aberto, aoFechar, conversaId, nomeCliente }: {
             <Input type="date" min={hoje} value={dia} onChange={(e) => setDia(e.target.value)} aria-label="Dia" className="h-12 text-base" />
             <Input type="time" step={900} value={hora} onChange={(e) => setHora(e.target.value)} aria-label="Horário" className="h-12 text-base" />
           </div>
-          {quando && quando.getTime() <= Date.now() && <p className="mt-1.5 text-xs text-destructive">Escolha um horário no futuro.</p>}
+          {quando && quando.getTime() <= Date.now() && <p className="mt-1.5 text-[13px] text-destructive">Escolha um horário no futuro.</p>}
 
-          <Button variant="acao" size="lg" className="mt-5 h-14 w-full rounded-full text-lg font-extrabold" disabled={!valido || criar.isPending} onClick={salvar}>
+          <Button variant="acao" size="lg" className="mt-5 h-14 w-full rounded-full text-[18px] font-extrabold" disabled={!valido || criar.isPending} onClick={salvar}>
             {criar.isPending && <Loader2 className="h-5 w-5 animate-spin" />} Criar lembrete
           </Button>
         </div>

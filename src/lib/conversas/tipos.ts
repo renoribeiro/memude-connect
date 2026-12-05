@@ -37,6 +37,20 @@ export const TEMPERATURA: Record<string, { rotulo: string; cor: string; emoji: s
 
 export const PAPEL_DONO: Record<string, string> = { sdr: 'SDR', corretor: 'Corretor', closer: 'Closer' };
 
+/**
+ * Rótulos só do app do corretor parceiro (sem o jargão interno da equipe: SDR, closer, Bolsão…).
+ * A tela da equipe continua com ETAPAS e PAPEL_DONO.
+ */
+export const ROTULO_ETAPA_CORRETOR: Partial<Record<Etapa, string>> = {
+  em_atendimento: 'Em conversa com a equipe',
+  perdido: 'Sem interesse',
+};
+export const rotuloEtapaCorretor = (etapa: string) =>
+  ROTULO_ETAPA_CORRETOR[etapa as Etapa] ?? ETAPAS.find((e) => e.valor === etapa)?.rotulo ?? etapa;
+/** O corretor move à mão só para Documentação e Sem interesse (Bolsão); visita e venda andam sozinhas. */
+export const MOVER_A_MAO_CORRETOR: string[] = ['documentacao', 'perdido'];
+export const PAPEL_CORRETOR: Record<string, string> = { sdr: 'Equipe MeMude', corretor: 'Corretor', closer: 'Equipe MeMude' };
+
 export const FILTROS = [
   { valor: 'todas', rotulo: 'Todas' },
   { valor: 'minhas', rotulo: 'Minhas' },

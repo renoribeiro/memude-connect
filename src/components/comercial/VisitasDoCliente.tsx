@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarDays, ClipboardList, Hourglass, MessageSquareQuote, Sparkles, Star, UserRound } from 'lucide-react';
+import { CalendarDays, ClipboardList, Hourglass, MessageSquareQuote, Star, UserRound } from 'lucide-react';
+import { RotuloIA } from '@/components/conversas/pecas';
 import { supabase } from '@/integrations/supabase/client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatusVisitaBadge } from '@/components/comercial/ui';
@@ -128,7 +129,7 @@ export function VisitasDoCliente({ leadId, aoAbrir, destacar, className }: {
                 {x?.resumo_ia && (
                   <div className="mt-2.5">
                     <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      <Sparkles className="h-3 w-3" aria-hidden /> Resumo do atendimento (IA, pela gravação da visita online)
+                      <RotuloIA /> Resumo do atendimento (pela gravação da visita online)
                     </p>
                     <p className="mt-0.5 whitespace-pre-wrap rounded-lg bg-mm-lilas p-2.5 text-sm">{x.resumo_ia}</p>
                   </div>

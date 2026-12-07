@@ -151,8 +151,9 @@ export function ListaConversas({
             </button>
           )}
         </div>
-        <div className="flex items-center gap-1.5">
-          <div className="-mx-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]" role="tablist" aria-label="Filtrar conversas">
+        {/* Abas numa linha só (rolam de lado) e, embaixo, os filtros de chip e etiqueta: nada fica por cima de nada */}
+        <div className="relative">
+          <div className="-mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-0.5 pr-6 [scrollbar-width:none]" role="tablist" aria-label="Filtrar conversas">
             {FILTROS.map((f) => (
               <button key={f.valor} type="button" role="tab" aria-selected={filtro === f.valor} onClick={() => aoFiltrar(f.valor)}
                 className={cn('shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition',
@@ -162,9 +163,15 @@ export function ListaConversas({
               </button>
             ))}
           </div>
-          {aoNumero && <FiltroChip valor={numero ?? null} aoMudar={aoNumero} />}
-          {aoEtiqueta && <FiltroEtiqueta valor={etiqueta ?? null} aoMudar={aoEtiqueta} aoGerenciar={() => acoes?.aoGerenciarEtiquetas?.()} />}
+          {/* Sinal de que há mais abas à direita */}
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-card to-transparent" aria-hidden />
         </div>
+        {(aoNumero || aoEtiqueta) && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {aoNumero && <FiltroChip valor={numero ?? null} aoMudar={aoNumero} />}
+            {aoEtiqueta && <FiltroEtiqueta valor={etiqueta ?? null} aoMudar={aoEtiqueta} aoGerenciar={() => acoes?.aoGerenciarEtiquetas?.()} />}
+          </div>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {carregando ? (

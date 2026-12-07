@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   aplicarNome, dadosSemIA, enderecoDoMapa, extrairDaPagina, formatarEntrega, iniciaisMaiusculas, kitDoCadastro, linkMapa, MARCADOR_NOME,
-  MENSAGEM_QUALIFICACAO, montarKit, partesEndereco, rendaNoTexto, sanearDados, situacaoEntrega, validarKit, type DadosKit,
+  MENSAGEM_QUALIFICACAO, mesmoBairro, montarKit, partesEndereco, rendaNoTexto, sanearDados, situacaoEntrega, validarKit, type DadosKit,
 } from '../../../supabase/functions/_shared/recepcao-kit';
 
 const HOJE = new Date('2026-12-07T12:00:00Z');
@@ -241,5 +241,14 @@ describe('kit de recepção — dados', () => {
     expect(k.mensagens[0].texto).toContain('https://maps.google.com/?q=Rua+Santa+Quitéria,+342,+Parreão,+Fortaleza,+CE');
     expect(validarKit(k.mensagens, 'Lúmina Fátima')).toEqual([]);
     expect(kitDoCadastro('X', null, 'Centro').mensagens.map((m) => m.id)).toEqual(['qualificacao']);
+  });
+});
+
+describe('bairro entre parênteses no endereço do site (Flor do Sertão)', () => {
+  it('tira os parênteses e não repete a região', () => {
+    expect(partesEndereco('Rua Júlio Pinto, 2090 (Jacarecanga), Fortaleza - CE')).toMatchObject({ numero: '2090', bairro: 'Jacarecanga' });
+    expect(partesEndereco('Rua Júlio Pinto, 2090 - (Jacarecanga) , Fortaleza - CE')).toMatchObject({ numero: '2090', bairro: 'Jacarecanga' });
+    expect(mesmoBairro('(Jacarecanga', 'Jacarecanga')).toBe(true);
+    expect(mesmoBairro('Bairro de Fátima', 'Parreão')).toBe(false);
   });
 });

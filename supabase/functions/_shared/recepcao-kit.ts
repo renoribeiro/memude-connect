@@ -77,8 +77,9 @@ export function iniciaisMaiusculas(item: string): string {
   }).join(' ');
 }
 
-const semAcento = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
-/** Mesmo bairro? (ignora acento, caixa e o prefixo "bairro"). */
+const semAcento = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  .replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+/** Mesmo bairro? (ignora acento, caixa, pontuação e o prefixo "bairro"). */
 export const mesmoBairro = (a: string | null, b: string | null) =>
   !!a && !!b && semAcento(a).replace(/^bairro (de |do |da )?/, '') === semAcento(b).replace(/^bairro (de |do |da )?/, '');
 
@@ -129,9 +130,15 @@ export function partesEndereco(bruto: string | null | undefined): Endereco {
   if (!partes.length) return { ...vazio, cidade, uf };
   const logradouro = partes.shift()!;
   let numero: string | null = null;
-  if (partes[0] && /^(n[º°o]\.?\s*)?(\d+[A-Za-z]?|s\/?n)$/i.test(partes[0])) numero = partes.shift()!.replace(/^n[º°o]\.?\s*/i, '');
+  // "2090 (Jacarecanga)": número e bairro na mesma parte
+  const numeroEBairro = partes[0]?.match(/^(?:n[º°o]\.?\s*)?(\d+[A-Za-z]?)\s*\(([^()]+)\)$/i);
+  if (numeroEBairro) { partes.shift(); numero = numeroEBairro[1]; partes.unshift(numeroEBairro[2].trim()); }
+  if (!numero && partes[0] && /^(n[º°o]\.?\s*)?(\d+[A-Za-z]?|s\/?n)$/i.test(partes[0])) numero = partes.shift()!.replace(/^n[º°o]\.?\s*/i, '');
   const bairroBruto = partes.find((p) => !/^(apto|apt|bloco|torre|lote|quadra|qd|lt|km)\b/i.test(p)) ?? null;
-  const bairro = bairroBruto ? bairroBruto.replace(/^(no\s+)?bairro\s+/i, '').trim() || null : null;
+  // "(Jacarecanga)" no endereço do site: o bairro sai sem os parênteses
+  const bairro = bairroBruto
+    ? bairroBruto.replace(/[()]/g, ' ').replace(/^\s*(no\s+)?bairro\s+/i, '').replace(/\s+/g, ' ').trim() || null
+    : null;
   return { logradouro, numero, bairro, cidade, uf };
 }
 

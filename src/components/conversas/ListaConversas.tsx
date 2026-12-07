@@ -57,7 +57,7 @@ export const ItemConversa = memo(function ItemConversa({ c, ativa, agora, aoAbri
         </span>
         <span className="mt-1 flex flex-wrap items-center gap-1.5">
           {c.aguardando_desde && <Espera desde={c.aguardando_desde} agora={agora} compacto />}
-          {!semDono && (
+          {!semDono && !c.anotacoes && (
             <span className="inline-flex items-center gap-1 rounded-full bg-mm-lilas px-1.5 py-0.5 text-[11px] font-bold text-primary">
               {PAPEL_DONO[c.dono_papel] ?? c.dono_papel}{c.dono_nome ? ` · ${c.dono_nome.split(' ')[0]}` : ' · fila'}
             </span>

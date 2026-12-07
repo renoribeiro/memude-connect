@@ -22,6 +22,9 @@ export function useKitRecepcao(empreendimentoId: string | null) {
     queryKey: chaveKit(empreendimentoId),
     enabled: !!empreendimentoId,
     staleTime: 10 * 60_000,
+    // Voltar para a aba não pode apagar o que a SDR editou no kit
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     retry: false,
     queryFn: () => chamarFuncao<KitRecepcao>('conversas-recepcao', { empreendimento_id: empreendimentoId }),
   });
@@ -71,7 +74,8 @@ export function useIniciarPorTelefone() {
 }
 
 /** A conversa é a de anotações do número ("Mensagens para mim")? */
-export function useEhAnotacoes(conversaId: string | null) {
+/** A conversa é a de anotações do número? null enquanto não se sabe (aí nada de enviar, programar ou kit). */
+export function useEhAnotacoes(conversaId: string | null): boolean | null {
   const { data } = useQuery({
     queryKey: ['conversas', 'anotacoes', conversaId],
     enabled: !!conversaId,
@@ -83,5 +87,5 @@ export function useEhAnotacoes(conversaId: string | null) {
       return !!(linha as { anotacoes?: boolean } | null)?.anotacoes;
     },
   });
-  return data ?? false;
+  return conversaId ? data ?? null : false;
 }

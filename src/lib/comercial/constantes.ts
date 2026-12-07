@@ -1,4 +1,4 @@
-export const FONTES = ['Google', 'Meta', 'Cadastro', 'Follow', 'Outros'] as const;
+export const FONTES = ['Google', 'Meta', 'Cadastro', 'Follow', 'Landing Page', 'Outros'] as const;
 export type Fonte = (typeof FONTES)[number];
 
 export const STATUS_ATENDIMENTO = [

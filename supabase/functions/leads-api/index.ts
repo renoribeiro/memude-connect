@@ -16,7 +16,7 @@ import { telefoneCanonico } from '../_shared/fase1-phone.ts';
 
 const APP_URL = (Deno.env.get('CORE_APP_URL') ?? 'https://core.memudecore.com.br').replace(/\/$/, '');
 const SITE_URL = 'https://memude.com.br';
-const FONTES = ['Google', 'Meta', 'Cadastro', 'Follow', 'Outros'];
+const FONTES = ['Google', 'Meta', 'Cadastro', 'Follow', 'Landing Page', 'Outros'];
 const STATUS = ['NOVO', 'EM CONVERSA', 'INTERESSADO', 'VISITA AGENDADA', 'INVESTIDOR', 'CORRETOR', 'SEM RENDA', 'NÃO INTERESSADO'];
 const TIPOS_LOCAL = ['Stand de vendas', 'Decorado', 'Plantão no empreendimento', 'Escritório da construtora'];
 const FUSO = 'America/Fortaleza';

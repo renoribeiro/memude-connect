@@ -1,13 +1,29 @@
 import type { Database } from '@/integrations/supabase/types';
+import type { EtiquetaResumo } from './etiquetas';
 
 type Fn = Database['public']['Functions'];
 type Tab = Database['public']['Tables'];
 
-export type ConversaItem = Fn['conversas_listar']['Returns'][number];
+/**
+ * Marcas da lista (conversas_listar, migração 20261207140300). O tipo gerado diz só "Json" para as etiquetas.
+ * Fixada e etiquetas vêm só para a equipe (nulos para o corretor); marcada_nao_lida é de quem está logado.
+ */
+export interface MarcasDaLista { fixada_em?: string | null; marcada_nao_lida?: boolean | null; etiquetas?: EtiquetaResumo[] | null }
+export type ConversaItem = Omit<Fn['conversas_listar']['Returns'][number], keyof MarcasDaLista> & MarcasDaLista;
 export type Mensagem = Tab['mensagens']['Row'];
 export type Sugestao = Tab['ia_sugestoes']['Row'];
 export type Alerta = Tab['conv_alertas']['Row'];
 export type Numero = Tab['conv_numeros']['Row'];
+
+/** Para que serve cada número: qualificação (SDR, antes da visita) ou pós-visita (corretor e closer, depois do aceite). */
+export type FuncaoNumero = 'geral' | 'qualificacao' | 'pos_visita';
+export const FUNCOES_NUMERO: { valor: FuncaoNumero; rotulo: string; descricao: string }[] = [
+  { valor: 'qualificacao', rotulo: 'Qualificação', descricao: 'SDR recebe e qualifica o lead, até o corretor aceitar a visita' },
+  { valor: 'pos_visita', rotulo: 'Pós-visita', descricao: 'Corretor e closer falam com o cliente depois do aceite' },
+  { valor: 'geral', rotulo: 'Geral', descricao: 'Um número só para tudo (como antes)' },
+];
+export const funcaoDoNumero = (n: Pick<Numero, 'id'> & { funcao?: string | null }): FuncaoNumero =>
+  n.funcao === 'qualificacao' || n.funcao === 'pos_visita' ? n.funcao : 'geral';
 export type RespostaRapida = Tab['respostas_rapidas']['Row'];
 export type ClienteCorretor = Fn['corretor_meus_clientes']['Returns'][number];
 export type Convite = Fn['corretor_meus_convites']['Returns'][number];
@@ -55,6 +71,7 @@ export const FILTROS = [
   { valor: 'todas', rotulo: 'Todas' },
   { valor: 'minhas', rotulo: 'Minhas' },
   { valor: 'sem_resposta', rotulo: 'Aguardando' },
+  { valor: 'nao_lidas', rotulo: 'Não lidas' },
   { valor: 'sdr', rotulo: 'SDR' },
   { valor: 'corretores', rotulo: 'Corretores' },
   { valor: 'arquivadas', rotulo: 'Arquivadas' },

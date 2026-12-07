@@ -1,17 +1,19 @@
 // MeMude Conversas — números de WhatsApp (instâncias "conversas-*" na Evolution). Só administradores.
 // Nunca mexe em instâncias de outros sistemas (avisosmemude, memude-visitas…): toda ação parte de uma linha de conv_numeros.
 //
-//   POST { acao: 'criar', nome, papel }   cria a instância já com o webhook e devolve o QR code
+//   POST { acao: 'criar', nome, papel, funcao }   cria a instância já com o webhook e devolve o QR code
+//        funcao: 'qualificacao' (SDR, antes do aceite) | 'pos_visita' (corretor e closer) | 'geral'
 //   POST { acao: 'qr', id }               novo QR code (ou "conectado")
 //   POST { acao: 'estado', id }           consulta a conexão e o telefone
 //   POST { acao: 'desconectar', id }      desconecta o aparelho (logout)
-//   POST { acao: 'editar', id, nome?, papel?, ativo? }
+//   POST { acao: 'editar', id, nome?, papel?, funcao?, ativo? }
 //   POST { acao: 'webhook', id }          reaplica o webhook (caso alguém tenha alterado)
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { autorizar, ErroHttp, json, lerJson, preflight, responderErro } from '../_shared/fase1-http.ts';
 import { aleatorioHex, configWebhook, evo, evolution, instanciaValida, segredo } from '../_shared/conversas.ts';
 
-interface Pedido { acao?: string; id?: string; nome?: string; papel?: string; ativo?: boolean }
+interface Pedido { acao?: string; id?: string; nome?: string; papel?: string; funcao?: string; ativo?: boolean }
+const FUNCOES = ['geral', 'qualificacao', 'pos_visita'];
 interface Numero { id: string; nome: string; instancia: string; status: string; papel: string; ativo: boolean; telefone: string | null }
 
 const slug = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
@@ -58,6 +60,7 @@ Deno.serve(async (req) => {
       const nome = String(b.nome ?? '').trim();
       if (nome.length < 2 || nome.length > 60) throw new ErroHttp(400, 'Dê um nome ao número (ex.: Atendimento principal)');
       const papel = b.papel === 'backup' ? 'backup' : 'principal';
+      const funcao = FUNCOES.includes(String(b.funcao)) ? String(b.funcao) : 'geral';
       const instancia = `conversas-${slug(nome)}-${aleatorioHex(2)}`;
       const e = await evolution(db);
       const r = await evo<Record<string, unknown>>(e, '/instance/create', {
@@ -69,7 +72,7 @@ Deno.serve(async (req) => {
         timeoutMs: 40_000,
       });
       const { data, error } = await db.from('conv_numeros')
-        .insert({ nome, instancia, papel, status: 'conectando', criado_por: userId }).select('*').single();
+        .insert({ nome, instancia, papel, funcao, status: 'conectando', criado_por: userId }).select('*').single();
       if (error) throw error;
       return json(req, { numero: data, ...(qrDe(r) ?? {}) });
     }
@@ -103,6 +106,10 @@ Deno.serve(async (req) => {
         campos.nome = nome;
       }
       if (b.papel === 'principal' || b.papel === 'backup') campos.papel = b.papel;
+      if (typeof b.funcao === 'string') {
+        if (!FUNCOES.includes(b.funcao)) throw new ErroHttp(400, 'Função inválida');
+        campos.funcao = b.funcao;
+      }
       if (typeof b.ativo === 'boolean') campos.ativo = b.ativo;
       const { data, error } = await db.from('conv_numeros').update(campos).eq('id', n.id).select('*').single();
       if (error) throw error;

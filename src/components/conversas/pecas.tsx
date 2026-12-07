@@ -102,7 +102,15 @@ export function Tiques({ status, className }: { status: string; className?: stri
   return null;
 }
 
-export function ContadorNaoLidas({ n, className }: { n: number; className?: string }) {
+/** `marcada`: "Marcar como não lida" sem mensagem nova mostra só o ponto (como no WhatsApp). */
+export function ContadorNaoLidas({ n, className, marcada }: { n: number; className?: string; marcada?: boolean }) {
+  if (!n && marcada) {
+    return (
+      <span className={cn('inline-flex h-5 w-5 items-center justify-center', className)} title="Marcada como não lida">
+        <span className="h-3 w-3 rounded-full bg-primary" aria-hidden /><span className="sr-only">Marcada como não lida</span>
+      </span>
+    );
+  }
   if (!n) return null;
   return (
     <span className={cn('inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-extrabold text-primary-foreground tabular-nums', className)}

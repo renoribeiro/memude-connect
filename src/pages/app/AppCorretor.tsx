@@ -14,6 +14,7 @@ import { useTelaLarga } from '@/hooks/useTelaLarga';
 import { MenuLateral } from '@/components/app/MenuLateral';
 import { lazyComRecarga } from '@/lib/recarregarVersao';
 import type { ConversaItem } from '@/lib/conversas/tipos';
+import { estaNaoLida } from '@/lib/conversas/etiquetas';
 import AppInicio from './AppInicio';
 
 // Telas sob demanda; se um deploy novo apagou o arquivo antigo, a página recarrega em vez de quebrar
@@ -79,7 +80,7 @@ export default function AppCorretor() {
   // "Como foi a visita?": uma gaveta só no app inteiro (o "Contar" do Início e a cobrança 1 hora depois da visita)
   const [contando, setContando] = useState<VisitaParaContar | null>(null);
   const fecharContando = useCallback(() => setContando(null), []);
-  const naoLidas = conversas.reduce((s, c) => s + (c.nao_lidas > 0 ? 1 : 0), 0);
+  const naoLidas = conversas.reduce((s, c) => s + (estaNaoLida(c) ? 1 : 0), 0);
   const lista = { conversas, carregando, erro, tentar: () => { refetch(); } };
 
   // /app?convite=… (notificação ou tela Hoje) abre aquele convite em tela cheia, mesmo com o prazo esgotado

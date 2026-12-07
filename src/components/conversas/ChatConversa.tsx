@@ -8,8 +8,10 @@ import type { MensagemLocal } from '@/lib/conversas/tipos';
 import { useQueryClient } from '@tanstack/react-query';
 import { cc, useEnviarMensagem, useMarcarLida, useMensagens, useReenviar, useSugestoes } from '@/hooks/conversas/dados';
 import { useAuth } from '@/hooks/useAuth';
+import { useMensagensProgramadas } from '@/hooks/conversas/programadas';
 import { Bolha } from './Bolha';
 import { Composer } from './Composer';
+import { FaixaProgramadas, SeloProgramadas } from './MensagensProgramadas';
 import { AvatarContato, EtapaBadge } from './pecas';
 
 interface Props {
@@ -36,13 +38,17 @@ interface Props {
   aoSairNota?: () => void;
   /** Modelo de apresentação: aparece o cartão "Apresente-se" enquanto quem está logado não mandou nenhuma mensagem. */
   apresentacao?: string | null;
+  /** Motivo de não poder responder (mostrado no lugar da caixa de texto). */
+  bloqueio?: string | null;
+  /** Botões extras na caixa de texto; `usar` põe um texto na caixa (ex.: kit de recepção). */
+  ferramentas?: (usar: (texto: string) => void) => ReactNode;
 }
 
 const PERTO_DO_FIM = 160;
 
 export function ChatConversa({
   conversaId, nome, foto, telefone, etapa, numeroNome, numeroStatus, podeResponder, subtitulo, acoes, aoVoltar, aoAbrirFicha, compacto, lerNoWhatsApp, topo,
-  notaInterna, aoSairNota, apresentacao,
+  notaInterna, aoSairNota, apresentacao, bloqueio, ferramentas,
 }: Props) {
   const { user } = useAuth();
   const [preencher, setPreencher] = useState<{ texto: string; n: number } | null>(null);
@@ -50,6 +56,7 @@ export function ChatConversa({
   const [limite, setLimite] = useState(120);
   const { data: msgs = [], isLoading, isFetching } = useMensagens(conversaId, limite);
   const { data: sugestoes = [] } = useSugestoes(conversaId);
+  const { data: programadas = [] } = useMensagensProgramadas(conversaId);
   const reenviar = useReenviar();
   const enviar = useEnviarMensagem();
   const qc = useQueryClient();
@@ -153,6 +160,7 @@ export function ChatConversa({
           </span>
         </button>
         {!compacto && <EtapaBadge etapa={etapa} className="hidden md:inline-flex" />}
+        <SeloProgramadas itens={programadas} />
         {acoes}
       </header>
 
@@ -227,8 +235,10 @@ export function ChatConversa({
         )}
       </div>
 
+      <FaixaProgramadas conversaId={conversaId} itens={programadas} podeResponder={podeResponder} />
       <Composer conversaId={conversaId} podeResponder={podeResponder} respondeA={respondeA} limparResposta={() => setRespondeA(null)}
-        sugestao={sugestaoResposta} compacto={compacto} notaControlada={notaInterna} aoSairNota={aoSairNota} preencher={preencher} />
+        sugestao={sugestaoResposta} compacto={compacto} notaControlada={notaInterna} aoSairNota={aoSairNota} preencher={preencher}
+        bloqueio={bloqueio} ferramentas={ferramentas?.((texto) => setPreencher({ texto, n: Date.now() }))} />
     </div>
   );
 }

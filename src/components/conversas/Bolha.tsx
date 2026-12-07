@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import {
   Download, FileText, Loader2, MapPin, Pause, Play, Reply, RotateCcw, StickyNote, User,
 } from 'lucide-react';
@@ -6,11 +6,31 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { duracao, horaCurta, semAssinatura, tamanhoArquivo, trechos } from '@/lib/conversas/formato';
+import { dividirTelefones } from '@/lib/conversas/telefonesNoTexto';
 import type { MensagemLocal } from '@/lib/conversas/tipos';
 import { useMidiaUrl } from '@/hooks/conversas/dados';
 import { Tiques } from './pecas';
+import { useAbrirTelefone, type AbrirTelefone } from './telefoneClicavel';
+
+/** Texto simples; para a equipe, os telefones viram botão que abre a conversa daquele número. */
+function TextoComTelefones({ valor, abrir }: { valor: string; abrir: AbrirTelefone | null }) {
+  const pedacos = useMemo(() => (abrir ? dividirTelefones(valor) : null), [valor, abrir]);
+  if (!pedacos) return <span>{valor}</span>;
+  return (
+    <>
+      {pedacos.map((p, i) => (p.tipo === 'texto' ? <span key={i}>{p.valor}</span> : (
+        <button key={i} type="button" onClick={() => abrir!(p.telefone, p.nome)}
+          aria-label={`Abrir conversa com ${p.valor}${p.nome ? ` (${p.nome})` : ''}`} title="Abrir a conversa deste número"
+          className="inline rounded-sm font-semibold text-primary underline decoration-1 underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+          {p.valor}
+        </button>
+      )))}
+    </>
+  );
+}
 
 function TextoFormatado({ texto, className }: { texto: string; className?: string }) {
+  const abrirTelefone = useAbrirTelefone();
   return (
     <p className={cn('whitespace-pre-wrap break-words [overflow-wrap:anywhere]', className)}>
       {trechos(texto).map((t, i) => {
@@ -21,7 +41,7 @@ function TextoFormatado({ texto, className }: { texto: string; className?: strin
         if (t.tipo === 'italico') return <em key={i}>{t.valor}</em>;
         if (t.tipo === 'riscado') return <s key={i}>{t.valor}</s>;
         if (t.tipo === 'codigo') return <code key={i} className="rounded-md bg-black/5 px-1 font-mono text-[0.85em] dark:bg-white/10">{t.valor}</code>;
-        return <span key={i}>{t.valor}</span>;
+        return <TextoComTelefones key={i} valor={t.valor} abrir={abrirTelefone} />;
       })}
     </p>
   );

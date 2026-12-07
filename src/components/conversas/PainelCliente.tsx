@@ -24,6 +24,7 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { AvatarContato, EtapaBadge, RotuloIA, Temperatura } from './pecas';
 import { TransferirDialog } from './TransferirDialog';
+import { EtiquetasDaConversa } from './Etiquetas';
 import { VincularLead } from './VincularLead';
 
 const ICONE: Record<string, typeof Sparkles> = { crm: ClipboardList, etapa: MoveRight, lembrete: AlarmClock, empreendimento: Building2, resposta: Sparkles };
@@ -104,7 +105,11 @@ function Secao({ titulo, icone: Icone, ia, children, extra }: { titulo: string; 
 }
 
 /** Ficha da conversa: cliente, IA, alertas e ações (direita no computador, gaveta no celular). */
-export function PainelCliente({ conversaId, equipe }: { conversaId: string; equipe: boolean }) {
+export function PainelCliente({ conversaId, equipe, aoGerenciarEtiquetas }: {
+  conversaId: string; equipe: boolean;
+  /** Equipe: abre a janela "Etiquetas da equipe". */
+  aoGerenciarEtiquetas?: () => void;
+}) {
   const { user } = useAuth();
   const { data: conv, isLoading } = useConversa(conversaId);
   const { data: sugestoes = [] } = useSugestoes(conversaId);
@@ -211,6 +216,9 @@ export function PainelCliente({ conversaId, equipe }: { conversaId: string; equi
         </Button>
       </div>
       )}
+
+      {/* Etiquetas são só da equipe: o corretor parceiro não vê */}
+      {equipe && <EtiquetasDaConversa conversaId={conversaId} aoGerenciar={aoGerenciarEtiquetas} />}
 
       {/* Corretor: etapa atual; à mão só Documentação e Sem interesse (o resto anda sozinho, igual à tela Clientes) */}
       {!equipe && (

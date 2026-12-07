@@ -165,6 +165,14 @@ verify_jwt = false
 [functions.conversas-fotos]
 verify_jwt = false
 
+# Mensagens programadas: pg_cron (segredo interno) ou "Enviar agora" (JWT conferido dentro da função)
+[functions.conversas-programadas]
+verify_jwt = false
+
+# Kit de recepção (mensagens padrão de um empreendimento, lidas do site). Só a equipe comercial (autenticação própria).
+[functions.conversas-recepcao]
+verify_jwt = false
+
 # Lê no Financeiro (só leitura) as vendas já recebidas. Faz a própria autenticação (segredo interno ou equipe comercial).
 [functions.financeiro-status]
 verify_jwt = false

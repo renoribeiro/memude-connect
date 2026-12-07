@@ -5,11 +5,11 @@ type Fn = Database['public']['Functions'];
 type Tab = Database['public']['Tables'];
 
 /**
- * Campos novos de conversas_listar (migração 20261207140300), até os tipos gerados do Supabase serem atualizados.
+ * Marcas da lista (conversas_listar, migração 20261207140300). O tipo gerado diz só "Json" para as etiquetas.
  * Fixada e etiquetas vêm só para a equipe (nulos para o corretor); marcada_nao_lida é de quem está logado.
  */
 export interface MarcasDaLista { fixada_em?: string | null; marcada_nao_lida?: boolean | null; etiquetas?: EtiquetaResumo[] | null }
-export type ConversaItem = Fn['conversas_listar']['Returns'][number] & MarcasDaLista;
+export type ConversaItem = Omit<Fn['conversas_listar']['Returns'][number], keyof MarcasDaLista> & MarcasDaLista;
 export type Mensagem = Tab['mensagens']['Row'];
 export type Sugestao = Tab['ia_sugestoes']['Row'];
 export type Alerta = Tab['conv_alertas']['Row'];

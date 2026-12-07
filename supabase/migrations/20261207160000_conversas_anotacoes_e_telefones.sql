@@ -145,6 +145,7 @@ declare
   v_lead uuid;
   v_id uuid;
   v_papel text;
+  v_alvo text := case when private.has_role(private.f1_exigir_comercial(), 'closer'::public.app_role) then 'pos_visita' else 'qualificacao' end;
   n public.conv_numeros;
   hoje timestamptz := (date_trunc('day', now() at time zone 'America/Fortaleza')) at time zone 'America/Fortaleza';
 begin
@@ -164,13 +165,19 @@ begin
     order by l.telefone_chave_conflito, l.created_at limit 1;
   if v_lead is not null then return public.conversa_iniciar(v_lead, p_numero); end if;
 
-  select c.id into v_id from public.conversas c where c.telefone_chave = v_chave and (p_numero is null or c.numero_id = p_numero)
-    order by c.ultima_mensagem_em desc nulls last limit 1;
+  -- Dois números: reaproveita a conversa que já existe (de preferência no número do tipo certo); senão a SDR começa pela
+  -- qualificação e o closer pelo pós-visita (mesma regra de conversa_iniciar)
+  select c.id into v_id from public.conversas c join public.conv_numeros nn on nn.id = c.numero_id
+    where c.telefone_chave = v_chave and (p_numero is null or c.numero_id = p_numero)
+    order by (p_numero is null and private.conv_numero_serve(nn.funcao, v_alvo)) desc, c.ultima_mensagem_em desc nulls last limit 1;
   if v_id is not null then return v_id; end if;
 
-  select * into n from public.conv_numeros where ativo and status = 'aberto' and (p_numero is null or id = p_numero)
-    order by (papel = 'principal') desc, criado_em limit 1;
-  if not found then raise exception 'Nenhum número conectado. Conecte um em Conversas → Números.' using errcode = '22023'; end if;
+  if p_numero is not null then
+    select * into n from public.conv_numeros where id = p_numero and ativo and status = 'aberto';
+  else
+    select * into n from public.conv_numeros where id = private.conv_numero_escolher(v_alvo);
+  end if;
+  if n.id is null then raise exception 'Nenhum número conectado. Conecte um em Conversas → Números.' using errcode = '22023'; end if;
   if (select count(*) from public.conversa_donos d join public.conversas c on c.id = d.conversa_id
       where c.numero_id = n.id and d.motivo = 'Iniciada pela equipe' and d.criado_em >= hoje) >= 40 then
     raise exception 'Limite de 40 conversas novas por dia neste número (protege contra bloqueio). Tente amanhã ou use outro número.' using errcode = '22023';

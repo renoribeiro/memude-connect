@@ -1802,11 +1802,37 @@ export type Database = {
           },
         ]
       }
+      conv_etiquetas: {
+        Row: {
+          cor: string
+          criado_em: string
+          criado_por: string | null
+          id: string
+          nome: string
+        }
+        ComputedFields: never
+        Insert: {
+          cor?: string
+          criado_em?: string
+          criado_por?: string | null
+          id?: string
+          nome: string
+        }
+        Update: {
+          cor?: string
+          criado_em?: string
+          criado_por?: string | null
+          id?: string
+          nome?: string
+        }
+        Relationships: []
+      }
       conv_numeros: {
         Row: {
           ativo: boolean
           criado_em: string
           criado_por: string | null
+          funcao: string
           id: string
           instancia: string
           nome: string
@@ -1820,6 +1846,7 @@ export type Database = {
           ativo?: boolean
           criado_em?: string
           criado_por?: string | null
+          funcao?: string
           id?: string
           instancia: string
           nome: string
@@ -1832,6 +1859,7 @@ export type Database = {
           ativo?: boolean
           criado_em?: string
           criado_por?: string | null
+          funcao?: string
           id?: string
           instancia?: string
           nome?: string
@@ -1881,21 +1909,88 @@ export type Database = {
           },
         ]
       }
+      conversa_etiquetas: {
+        Row: {
+          conversa_id: string
+          criado_em: string
+          criado_por: string | null
+          etiqueta_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          conversa_id: string
+          criado_em?: string
+          criado_por?: string | null
+          etiqueta_id: string
+        }
+        Update: {
+          conversa_id?: string
+          criado_em?: string
+          criado_por?: string | null
+          etiqueta_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conversa_etiquetas_conversa_id_fkey"
+            columns: ["conversa_id"]
+            isOneToOne: false
+            referencedRelation: "conversas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "conversa_etiquetas_etiqueta_id_fkey"
+            columns: ["etiqueta_id"]
+            isOneToOne: false
+            referencedRelation: "conv_etiquetas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      conversa_fixadas: {
+        Row: {
+          conversa_id: string
+          fixada_em: string
+          fixada_por: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          conversa_id: string
+          fixada_em?: string
+          fixada_por?: string | null
+        }
+        Update: {
+          conversa_id?: string
+          fixada_em?: string
+          fixada_por?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conversa_fixadas_conversa_id_fkey"
+            columns: ["conversa_id"]
+            isOneToOne: true
+            referencedRelation: "conversas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       conversa_leituras: {
         Row: {
           conversa_id: string
           lida_em: string
+          marcada_nao_lida: boolean
           user_id: string
         }
         ComputedFields: never
         Insert: {
           conversa_id: string
           lida_em?: string
+          marcada_nao_lida?: boolean
           user_id: string
         }
         Update: {
           conversa_id?: string
           lida_em?: string
+          marcada_nao_lida?: boolean
           user_id?: string
         }
         Relationships: [
@@ -1911,6 +2006,7 @@ export type Database = {
       conversas: {
         Row: {
           aguardando_desde: string | null
+          anotacoes: boolean
           arquivada: boolean
           arquivada_em: string | null
           criada_em: string
@@ -1940,6 +2036,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           aguardando_desde?: string | null
+          anotacoes?: boolean
           arquivada?: boolean
           arquivada_em?: string | null
           criada_em?: string
@@ -1968,6 +2065,7 @@ export type Database = {
         }
         Update: {
           aguardando_desde?: string | null
+          anotacoes?: boolean
           arquivada?: boolean
           arquivada_em?: string | null
           criada_em?: string
@@ -2099,6 +2197,43 @@ export type Database = {
             columns: ["conversation_id"]
             isOneToOne: false
             referencedRelation: "agent_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      corretor_alertas_desempenho: {
+        Row: {
+          corretor_id: string
+          criado_em: string
+          desde: string
+          marco: number
+        }
+        ComputedFields: never
+        Insert: {
+          corretor_id: string
+          criado_em?: string
+          desde: string
+          marco: number
+        }
+        Update: {
+          corretor_id?: string
+          criado_em?: string
+          desde?: string
+          marco?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "corretor_alertas_desempenho_corretor_id_fkey"
+            columns: ["corretor_id"]
+            isOneToOne: false
+            referencedRelation: "corretores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "corretor_alertas_desempenho_corretor_id_fkey"
+            columns: ["corretor_id"]
+            isOneToOne: false
+            referencedRelation: "corretores_public"
             referencedColumns: ["id"]
           },
         ]
@@ -2901,6 +3036,7 @@ export type Database = {
       }
       fase1_config: {
         Row: {
+          agenda_convidados: string[]
           chamado_automatico: boolean
           chamado_reaviso_min: number
           chamado_tentativas: number
@@ -2926,6 +3062,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          agenda_convidados?: string[]
           chamado_automatico?: boolean
           chamado_reaviso_min?: number
           chamado_tentativas?: number
@@ -2950,6 +3087,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          agenda_convidados?: string[]
           chamado_automatico?: boolean
           chamado_reaviso_min?: number
           chamado_tentativas?: number
@@ -4222,6 +4360,82 @@ export type Database = {
           },
         ]
       }
+      mensagens_programadas: {
+        Row: {
+          atualizado_em: string
+          autor_id: string
+          cancelado_por: string | null
+          conversa_id: string
+          criado_em: string
+          dono_ao_programar: string | null
+          enviada_em: string | null
+          enviar_em: string
+          erro: string | null
+          id: string
+          mensagem_id: string | null
+          motivo: string | null
+          reivindicada_em: string | null
+          status: string
+          tentar_em: string
+          tentativas: number
+          texto: string
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          autor_id: string
+          cancelado_por?: string | null
+          conversa_id: string
+          criado_em?: string
+          dono_ao_programar?: string | null
+          enviada_em?: string | null
+          enviar_em: string
+          erro?: string | null
+          id?: string
+          mensagem_id?: string | null
+          motivo?: string | null
+          reivindicada_em?: string | null
+          status?: string
+          tentar_em: string
+          tentativas?: number
+          texto: string
+        }
+        Update: {
+          atualizado_em?: string
+          autor_id?: string
+          cancelado_por?: string | null
+          conversa_id?: string
+          criado_em?: string
+          dono_ao_programar?: string | null
+          enviada_em?: string | null
+          enviar_em?: string
+          erro?: string | null
+          id?: string
+          mensagem_id?: string | null
+          motivo?: string | null
+          reivindicada_em?: string | null
+          status?: string
+          tentar_em?: string
+          tentativas?: number
+          texto?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mensagens_programadas_conversa_id_fkey"
+            columns: ["conversa_id"]
+            isOneToOne: false
+            referencedRelation: "conversas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mensagens_programadas_mensagem_id_fkey"
+            columns: ["mensagem_id"]
+            isOneToOne: false
+            referencedRelation: "mensagens"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       message_queue: {
         Row: {
           attempts: number | null
@@ -4691,6 +4905,48 @@ export type Database = {
           key?: string
         }
         Relationships: []
+      }
+      recepcao_kits: {
+        Row: {
+          avisos: NonNullable<Json>
+          dados: NonNullable<Json>
+          empreendimento_id: string
+          gerado_em: string
+          gerado_por: string | null
+          mensagens: NonNullable<Json>
+          wp_modified: string | null
+          wp_post_id: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          avisos?: NonNullable<Json>
+          dados: NonNullable<Json>
+          empreendimento_id: string
+          gerado_em?: string
+          gerado_por?: string | null
+          mensagens?: NonNullable<Json>
+          wp_modified?: string | null
+          wp_post_id?: number | null
+        }
+        Update: {
+          avisos?: NonNullable<Json>
+          dados?: NonNullable<Json>
+          empreendimento_id?: string
+          gerado_em?: string
+          gerado_por?: string | null
+          mensagens?: NonNullable<Json>
+          wp_modified?: string | null
+          wp_post_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recepcao_kits_empreendimento_id_fkey"
+            columns: ["empreendimento_id"]
+            isOneToOne: true
+            referencedRelation: "empreendimentos"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       relatorios_automaticos: {
         Row: {
@@ -6381,6 +6637,48 @@ export type Database = {
         }
         Relationships: []
       }
+      visita_agenda_convites: {
+        Row: {
+          assinatura: string | null
+          atualizado_em: string
+          convidados: string[] | null
+          enviado_em: string | null
+          erro: string | null
+          metodo: string | null
+          sequencia: number
+          visita_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          assinatura?: string | null
+          atualizado_em?: string
+          convidados?: string[] | null
+          enviado_em?: string | null
+          erro?: string | null
+          metodo?: string | null
+          sequencia?: number
+          visita_id: string
+        }
+        Update: {
+          assinatura?: string | null
+          atualizado_em?: string
+          convidados?: string[] | null
+          enviado_em?: string | null
+          erro?: string | null
+          metodo?: string | null
+          sequencia?: number
+          visita_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visita_agenda_convites_visita_id_fkey"
+            columns: ["visita_id"]
+            isOneToOne: true
+            referencedRelation: "visitas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       visita_avaliacoes: {
         Row: {
           comentario: string | null
@@ -6439,6 +6737,33 @@ export type Database = {
             foreignKeyName: "visita_avaliacoes_visita_id_fkey"
             columns: ["visita_id"]
             isOneToOne: true
+            referencedRelation: "visitas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      visita_avisos_desmarcar: {
+        Row: {
+          criado_em: string
+          mensagem_id: string
+          visita_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          criado_em?: string
+          mensagem_id: string
+          visita_id: string
+        }
+        Update: {
+          criado_em?: string
+          mensagem_id?: string
+          visita_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visita_avisos_desmarcar_visita_id_fkey"
+            columns: ["visita_id"]
+            isOneToOne: false
             referencedRelation: "visitas"
             referencedColumns: ["id"]
           },
@@ -6505,6 +6830,36 @@ export type Database = {
           },
           {
             foreignKeyName: "visita_convites_visita_id_fkey"
+            columns: ["visita_id"]
+            isOneToOne: false
+            referencedRelation: "visitas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      visita_lembretes_corretor: {
+        Row: {
+          chave: string
+          corretor_id: string
+          enviado_em: string
+          visita_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          chave: string
+          corretor_id: string
+          enviado_em?: string
+          visita_id: string
+        }
+        Update: {
+          chave?: string
+          corretor_id?: string
+          enviado_em?: string
+          visita_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "visita_lembretes_corretor_visita_id_fkey"
             columns: ["visita_id"]
             isOneToOne: false
             referencedRelation: "visitas"
@@ -7194,6 +7549,11 @@ export type Database = {
         Args: { p_attempt_id: string; p_corretor_id: string }
         Returns: boolean
       }
+      agenda_convite_concluir: {
+        Args: { p_erro: string; p_sequencia: number; p_visita: string }
+        Returns: undefined
+      }
+      agenda_convite_preparar: { Args: { p_visita: string }; Returns: Json }
       agenda_feed: { Args: { p_token: string }; Returns: Json }
       assign_ab_experiment: {
         Args: { p_conversation_id: string; p_experiment_id: string }
@@ -7282,6 +7642,8 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      cliente_ficha_extra: { Args: { p_lead: string }; Returns: Json }
+      cliente_perfil: { Args: { p_lead: string }; Returns: Json }
       compact_operational_tables_if_needed: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -7299,6 +7661,20 @@ export type Database = {
       conv_atualizar_status: {
         Args: { p_instancia: string; p_status: string; p_wa_id: string }
         Returns: undefined
+      }
+      conv_etiqueta_excluir: { Args: { p_id: string }; Returns: undefined }
+      conv_etiqueta_salvar: {
+        Args: { p_cor: string; p_id: string; p_nome: string }
+        Returns: string
+      }
+      conv_etiquetas_listar: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          conversas: number
+          cor: string
+          id: string
+          nome: string
+        }[]
       }
       conv_foto_gravar: {
         Args: { p_conversa: string; p_url: string }
@@ -7323,6 +7699,7 @@ export type Database = {
         Args: { p_limite?: number }
         Returns: {
           aguardando_desde: string | null
+          anotacoes: boolean
           arquivada: boolean
           arquivada_em: string | null
           criada_em: string
@@ -7331,6 +7708,8 @@ export type Database = {
           etapa: string
           foto_em: string | null
           foto_url: string | null
+          funil_etapa: string | null
+          funil_fase: string | null
           ia_analisada_em: string | null
           ia_falta: string | null
           ia_pendente_desde: string | null
@@ -7374,20 +7753,45 @@ export type Database = {
         Returns: undefined
       }
       conversa_assumir: { Args: { p_conversa: string }; Returns: Json }
+      conversa_etiquetar: {
+        Args: { p_aplicar?: boolean; p_conversa: string; p_etiqueta: string }
+        Returns: undefined
+      }
+      conversa_fixar: {
+        Args: { p_conversa: string; p_fixar?: boolean }
+        Returns: undefined
+      }
+      conversa_funil: { Args: { p_conversa: string }; Returns: Json }
       conversa_iniciar: {
         Args: { p_lead: string; p_numero?: string }
         Returns: string
       }
+      conversa_iniciar_telefone: {
+        Args: { p_nome?: string; p_numero?: string; p_telefone: string }
+        Returns: string
+      }
+      conversa_lead_resumo: { Args: { p_conversa: string }; Returns: Json }
       conversa_marcar_lida: { Args: { p_conversa: string }; Returns: undefined }
+      conversa_marcar_nao_lida: {
+        Args: { p_conversa: string }
+        Returns: undefined
+      }
+      conversa_marcas: { Args: { p_conversa: string }; Returns: Json }
       conversa_mover_etapa: {
         Args: { p_conversa: string; p_etapa: string }
         Returns: undefined
+      }
+      conversa_mover_funil: {
+        Args: { p_conversa: string; p_etapa: string }
+        Returns: Json
       }
       conversa_nota: {
         Args: { p_conversa: string; p_texto: string }
         Returns: string
       }
+      conversa_por_telefone: { Args: { p_telefone: string }; Returns: string }
       conversa_preparar_envio: { Args: { p_conversa: string }; Returns: Json }
+      conversa_telefone: { Args: { p_conversa: string }; Returns: string }
       conversa_transferir: {
         Args: {
           p_conversa: string
@@ -7420,7 +7824,12 @@ export type Database = {
         }[]
       }
       conversas_listar: {
-        Args: { p_busca?: string; p_filtro?: string; p_limite?: number }
+        Args: {
+          p_busca?: string
+          p_etiqueta?: string
+          p_filtro?: string
+          p_limite?: number
+        }
         Returns: {
           aguardando_desde: string
           alertas_abertos: number
@@ -7429,11 +7838,14 @@ export type Database = {
           dono_nome: string
           dono_papel: string
           etapa: string
+          etiquetas: Json
+          fixada_em: string
           foto_url: string
           id: string
           lead_id: string
           lead_nome: string
           lead_status: string
+          marcada_nao_lida: boolean
           nao_lidas: number
           nome_contato: string
           numero_id: string
@@ -7508,6 +7920,15 @@ export type Database = {
           valor_imposto: number
           venda_id: string
         }[]
+      }
+      corretor_minhas_visitas: {
+        Args: {
+          p_ate: string
+          p_de: string
+          p_sem_resultado?: boolean
+          p_status: string[]
+        }
+        Returns: Json
       }
       corretor_pedir_ajuda: {
         Args: {
@@ -7626,6 +8047,10 @@ export type Database = {
         Returns: undefined
       }
       fonte_from_origem: { Args: { p_origem: string }; Returns: string }
+      funil_mover_ia: {
+        Args: { p_chave: string; p_lead: string }
+        Returns: string
+      }
       get_ab_test_results: {
         Args: { p_experiment_id: string }
         Returns: {
@@ -7839,6 +8264,22 @@ export type Database = {
           valor_min: number
         }[]
       }
+      mensagem_programada_cancelar: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
+      mensagem_programada_criar: {
+        Args: { p_conversa: string; p_enviar_em: string; p_texto: string }
+        Returns: string
+      }
+      mensagem_programada_editar: {
+        Args: { p_enviar_em: string; p_id: string; p_texto: string }
+        Returns: undefined
+      }
+      mensagem_programada_enviar_agora: {
+        Args: { p_id: string }
+        Returns: undefined
+      }
       mensagem_registrar_uso: {
         Args: {
           p_acao: string
@@ -7847,6 +8288,10 @@ export type Database = {
           p_visita_id: string
         }
         Returns: undefined
+      }
+      mensagens_programadas_listar: {
+        Args: { p_conversa: string }
+        Returns: Json
       }
       meu_avatar_definir: { Args: { p_caminho: string }; Returns: string }
       minha_agenda_link: { Args: { p_trocar?: boolean }; Returns: string }
@@ -7874,6 +8319,14 @@ export type Database = {
           titulo: string
           vence_em: string
         }[]
+      }
+      mp_reivindicar: {
+        Args: { p_id?: string; p_limite?: number }
+        Returns: Json
+      }
+      mp_resultado: {
+        Args: { p_erro?: string; p_id: string; p_wa_id: string }
+        Returns: undefined
       }
       normalize_brazilian_phone: {
         Args: { phone_input: string }

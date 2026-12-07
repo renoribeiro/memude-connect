@@ -16,7 +16,9 @@ export interface NovaConversaInicial { telefone: string; nome: string | null }
 function telefoneDaBusca(busca: string): string | null {
   const d = busca.replace(/\D/g, '');
   if (d.length < 10 || /[a-z]/i.test(busca) || !telefoneValido(busca)) return null;
-  return telefoneCanonico(busca);
+  const c = telefoneCanonico(busca);
+  // Internacional segue com "+" até o servidor (só dígitos seria lido como número brasileiro)
+  return c && !((c.length === 12 || c.length === 13) && c.startsWith('55')) ? `+${c}` : c;
 }
 
 /** Começa (ou reabre) a conversa com um lead do CRM, ou direto com um número, pelo número da MeMude. */

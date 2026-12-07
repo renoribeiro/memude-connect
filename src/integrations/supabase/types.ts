@@ -7833,6 +7833,7 @@ export type Database = {
         Returns: {
           aguardando_desde: string
           alertas_abertos: number
+          anotacoes: boolean
           arquivada: boolean
           dono_id: string
           dono_nome: string

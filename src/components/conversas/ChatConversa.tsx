@@ -159,7 +159,7 @@ export function ChatConversa({
             </span>
           </span>
         </button>
-        {!compacto && <EtapaBadge etapa={etapa} className="hidden md:inline-flex" />}
+        {!compacto && etapa && <EtapaBadge etapa={etapa} className="hidden md:inline-flex" />}
         <SeloProgramadas itens={programadas} />
         {acoes}
       </header>

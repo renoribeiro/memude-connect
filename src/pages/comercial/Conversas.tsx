@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
-  useAlertas, useConversa, useListaConversas, useMarcarNaoLida, useMarcasConversa, useTempoRealConversas,
+  useAlertas, useConversa, useEtiquetas, useListaConversas, useMarcarNaoLida, useMarcasConversa, useTempoRealConversas,
 } from '@/hooks/conversas/dados';
 import { useMensagensDoServiceWorker, usePush } from '@/hooks/conversas/usePush';
 import { nomeDaConversa } from '@/lib/conversas/formato';
@@ -81,6 +81,11 @@ export default function ConversasPage() {
   const [nova, setNova] = useState(false);
   // Etiquetas (só equipe): filtro da lista e janela de gerenciar
   const [etiqueta, setEtiqueta] = useState<string | null>(null);
+  // Etiqueta do filtro foi excluída: o filtro volta para todas (senão a lista ficaria vazia sem explicação)
+  const { data: etiquetasEquipe } = useEtiquetas(isComercial);
+  useEffect(() => {
+    if (etiqueta && etiquetasEquipe && !etiquetasEquipe.some((e) => e.id === etiqueta)) setEtiqueta(null);
+  }, [etiqueta, etiquetasEquipe]);
   const [gerenciando, setGerenciando] = useState(false);
   const [novaInicial, setNovaInicial] = useState<NovaConversaInicial | null>(null);
   const anotacoes = useEhAnotacoes(ativa);
@@ -219,10 +224,10 @@ export default function ConversasPage() {
                       {/* Só a equipe: telefones no texto das mensagens viram link (no app do corretor ficam como texto) */}
                       <TelefoneClicavelContext.Provider value={abrirTelefone}>
                       <ChatConversa key={ativa} conversaId={ativa}
-                        nome={atual ? nomeDaConversa(atual) : 'Conversa'} foto={atual?.foto_url} telefone={atual?.telefone ?? ''} etapa={atual?.etapa ?? 'novo'}
-                        numeroNome={atual?.numero_nome} numeroStatus={atual?.numero_status} podeResponder={!anotacoes} lerNoWhatsApp={lerNoWhatsApp}
-                        bloqueio={anotacoes ? BLOQUEIO_ANOTACOES : undefined}
-                        ferramentas={anotacoes ? undefined : (usar) => <KitRecepcao conversaId={ativa} aoUsar={usar} />}
+                        nome={atual ? nomeDaConversa(atual) : 'Conversa'} foto={atual?.foto_url} telefone={atual?.telefone ?? ''} etapa={anotacoes === true ? '' : atual?.etapa ?? 'novo'}
+                        numeroNome={atual?.numero_nome} numeroStatus={atual?.numero_status} podeResponder={anotacoes === false} lerNoWhatsApp={lerNoWhatsApp}
+                        bloqueio={anotacoes === true ? BLOQUEIO_ANOTACOES : undefined}
+                        ferramentas={anotacoes !== false ? undefined : (usar) => <KitRecepcao conversaId={ativa} aoUsar={usar} />}
                         aoVoltar={mobile ? () => mudar({ c: null }) : undefined}
                         aoAbrirFicha={() => (mobile || window.innerWidth < 1280 ? setFichaMovel(true) : setFichaAberta((v) => !v))}
                         acoes={(
@@ -239,7 +244,7 @@ export default function ConversasPage() {
                     </div>
                     {fichaAberta && (
                       <aside className="hidden w-[340px] shrink-0 overflow-y-auto border-l border-mm-borda-suave bg-card xl:block" aria-label="Ficha do cliente">
-                        {anotacoes ? <PainelAnotacoes /> : <PainelCliente conversaId={ativa} equipe aoGerenciarEtiquetas={() => setGerenciando(true)} />}
+                        {anotacoes === true ? <PainelAnotacoes /> : <PainelCliente conversaId={ativa} equipe aoGerenciarEtiquetas={() => setGerenciando(true)} />}
                       </aside>
                     )}
                   </>
@@ -269,7 +274,7 @@ export default function ConversasPage() {
       <Sheet open={fichaMovel && !!ativa} onOpenChange={setFichaMovel}>
         <SheetContent side="right" className="tema-memude w-full overflow-y-auto bg-card p-0 text-foreground sm:max-w-md">
           <SheetTitle className="sr-only">Ficha do cliente</SheetTitle>
-          {ativa && (anotacoes ? <PainelAnotacoes /> : <PainelCliente conversaId={ativa} equipe aoGerenciarEtiquetas={() => setGerenciando(true)} />)}
+          {ativa && (anotacoes === true ? <PainelAnotacoes /> : <PainelCliente conversaId={ativa} equipe aoGerenciarEtiquetas={() => setGerenciando(true)} />)}
         </SheetContent>
       </Sheet>
       <NovaConversaDialog aberto={nova} aoFechar={() => { setNova(false); setNovaInicial(null); }} aoAbrir={abrir} inicial={novaInicial} />

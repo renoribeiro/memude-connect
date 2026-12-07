@@ -23,8 +23,8 @@ describe('telefones no texto', () => {
   });
 
   it('internacional com +', () => {
-    expect(tels('Cliente em Portugal +351 912 345 678')).toEqual(['351912345678']);
-    expect(tels('EUA: +1 (415) 555-0100')).toEqual(['14155550100']);
+    expect(tels('Cliente em Portugal +351 912 345 678')).toEqual(['+351912345678']);
+    expect(tels('EUA: +1 (415) 555-0100')).toEqual(['+14155550100']);
   });
 
   it('não confunde datas, valores, CEP, CPF, CNPJ, protocolos e códigos', () => {

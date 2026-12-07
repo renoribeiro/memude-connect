@@ -32,7 +32,7 @@ function cpfValido(d: string): boolean {
   return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
 }
 
-/** Confere um trecho candidato e devolve o telefone canônico (55DDDNÚMERO ou o internacional só com dígitos). */
+/** Confere um trecho candidato e devolve o telefone canônico (55DDDNÚMERO, ou o internacional com "+": sem o "+" ele seria lido como brasileiro). */
 export function validarTelefone(bruto: string): string | null {
   const t = bruto.trim();
   const d = t.replace(/\D/g, '');
@@ -40,7 +40,7 @@ export function validarTelefone(bruto: string): string | null {
   const separado = /[ \t\xa0()-]/.test(t);
   if (mais && !d.startsWith('55')) {
     if (d.length < 10 || d.length > 15 || !FORMATO_INT.test(t)) return null;
-    return d;
+    return `+${d}`;
   }
   if (!FORMATO_BR.test(t)) return null;
   let nac = d;

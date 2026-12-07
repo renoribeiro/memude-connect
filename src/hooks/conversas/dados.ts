@@ -10,7 +10,8 @@ import { alternarEtiqueta, type Etiqueta, type EtiquetaResumo } from '@/lib/conv
 
 export const cc = {
   raiz: ['conversas'] as const,
-  lista: (filtro: string, busca: string, etiqueta: string | null = null) => ['conversas', 'lista', filtro, busca, etiqueta] as const,
+  lista: (filtro: string, busca: string, etiqueta: string | null = null, numero: string | null = null) =>
+    ['conversas', 'lista', filtro, busca, etiqueta, numero] as const,
   msgs: (id: string) => ['conversas', 'msgs', id] as const,
   sugestoes: (id: string) => ['conversas', 'sugestoes', id] as const,
   donos: (id: string) => ['conversas', 'donos', id] as const,
@@ -99,9 +100,9 @@ function mesclar(qc: QueryClient, conversaId: string, nova: Mensagem) {
 export const LIMITE_LISTA = 300;
 
 /** `etiqueta`: filtra por uma etiqueta da equipe (só a equipe vê etiquetas). */
-export function useListaConversas(filtro: Filtro, busca: string, ativo = true, etiqueta: string | null = null) {
+export function useListaConversas(filtro: Filtro, busca: string, ativo = true, etiqueta: string | null = null, numero: string | null = null) {
   return useQuery({
-    queryKey: cc.lista(filtro, busca, etiqueta),
+    queryKey: cc.lista(filtro, busca, etiqueta, numero),
     enabled: ativo,
     placeholderData: (anterior) => anterior,
     // O tempo real já atualiza a lista a cada mudança; isto é só a conferência de segurança (economiza tráfego)
@@ -110,6 +111,7 @@ export function useListaConversas(filtro: Filtro, busca: string, ativo = true, e
       // p_etiqueta só vai quando há filtro (sem ele, a chamada é a mesma de antes)
       const args: Record<string, unknown> = { p_filtro: filtro, p_busca: busca || null, p_limite: LIMITE_LISTA };
       if (etiqueta) args.p_etiqueta = etiqueta;
+      if (numero) args.p_numero = numero;
       return ((await rpc('conversas_listar', args)) as ConversaItem[] | null) ?? [];
     },
   });

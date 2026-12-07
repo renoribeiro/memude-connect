@@ -7829,6 +7829,7 @@ export type Database = {
           p_etiqueta?: string
           p_filtro?: string
           p_limite?: number
+          p_numero?: string
         }
         Returns: {
           aguardando_desde: string

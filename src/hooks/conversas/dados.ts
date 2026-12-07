@@ -6,10 +6,11 @@ import { useAuth } from '@/hooks/useAuth';
 import { chamarFuncao, mensagemErro, subirAnexo, tipoDoArquivo } from '@/lib/conversas/servidor';
 import { linkAssinado, midiaGuardada } from '@/lib/conversas/midia';
 import type { ConversaItem, Filtro, Mensagem, MensagemLocal, Numero } from '@/lib/conversas/tipos';
+import { alternarEtiqueta, type Etiqueta, type EtiquetaResumo } from '@/lib/conversas/etiquetas';
 
 export const cc = {
   raiz: ['conversas'] as const,
-  lista: (filtro: string, busca: string) => ['conversas', 'lista', filtro, busca] as const,
+  lista: (filtro: string, busca: string, etiqueta: string | null = null) => ['conversas', 'lista', filtro, busca, etiqueta] as const,
   msgs: (id: string) => ['conversas', 'msgs', id] as const,
   sugestoes: (id: string) => ['conversas', 'sugestoes', id] as const,
   donos: (id: string) => ['conversas', 'donos', id] as const,
@@ -19,6 +20,8 @@ export const cc = {
   clientes: ['conversas', 'clientes'] as const,
   convites: ['conversas', 'convites'] as const,
   atividades: ['conversas', 'atividades'] as const,
+  etiquetas: ['conversas', 'etiquetas'] as const,
+  marcas: (id: string) => ['conversas', 'marcas', id] as const,
 };
 
 // ===== Tempo real =====
@@ -95,17 +98,19 @@ function mesclar(qc: QueryClient, conversaId: string, nova: Mensagem) {
 /** A lista traz as conversas mais recentes até este limite (a tela avisa quando chega nele). */
 export const LIMITE_LISTA = 300;
 
-export function useListaConversas(filtro: Filtro, busca: string, ativo = true) {
+/** `etiqueta`: filtra por uma etiqueta da equipe (só a equipe vê etiquetas). */
+export function useListaConversas(filtro: Filtro, busca: string, ativo = true, etiqueta: string | null = null) {
   return useQuery({
-    queryKey: cc.lista(filtro, busca),
+    queryKey: cc.lista(filtro, busca, etiqueta),
     enabled: ativo,
     placeholderData: (anterior) => anterior,
     // O tempo real já atualiza a lista a cada mudança; isto é só a conferência de segurança (economiza tráfego)
     refetchInterval: 5 * 60_000,
     queryFn: async (): Promise<ConversaItem[]> => {
-      const { data, error } = await supabase.rpc('conversas_listar', { p_filtro: filtro, p_busca: busca || null, p_limite: LIMITE_LISTA });
-      if (error) throw error;
-      return data ?? [];
+      // p_etiqueta só vai quando há filtro (sem ele, a chamada é a mesma de antes)
+      const args: Record<string, unknown> = { p_filtro: filtro, p_busca: busca || null, p_limite: LIMITE_LISTA };
+      if (etiqueta) args.p_etiqueta = etiqueta;
+      return ((await rpc('conversas_listar', args)) as ConversaItem[] | null) ?? [];
     },
   });
 }
@@ -264,7 +269,10 @@ export function useMarcarLida() {
     const chave = `${conversaId}:${ultimaMensagemId}:${noWhatsApp}`;
     if (ultima.current === chave) return;
     ultima.current = chave;
-    supabase.rpc('conversa_marcar_lida', { p_conversa: conversaId }).then(() => qc.invalidateQueries({ queryKey: ['conversas', 'lista'] }));
+    supabase.rpc('conversa_marcar_lida', { p_conversa: conversaId }).then(() => {
+      qc.invalidateQueries({ queryKey: ['conversas', 'lista'] });
+      qc.invalidateQueries({ queryKey: cc.marcas(conversaId) });
+    });
     if (noWhatsApp) chamarFuncao('conversas-enviar', { acao: 'lida', conversa_id: conversaId }).catch(() => undefined);
   }, [qc]);
 }
@@ -332,6 +340,84 @@ export const useMoverFunil = () => useAcao(
 );
 export const useVincularLead = () => useAcao((a: { id: string; lead: string }) => rpc('conversa_vincular_lead', { p_conversa: a.id, p_lead: a.lead }), 'Lead vinculado');
 export const useIniciarConversa = () => useAcao((a: { lead: string; numero?: string }) => rpc('conversa_iniciar', { p_lead: a.lead, p_numero: a.numero ?? null }));
+
+// ===== Não lida, fixar e etiquetas (equipe) =====
+
+/** Marcas da conversa aberta (cabeçalho e ficha), também quando ela não está no filtro da lista. Só para a equipe. */
+export interface MarcasConversa { fixada_em: string | null; marcada_nao_lida: boolean; etiquetas: EtiquetaResumo[] }
+export function useMarcasConversa(conversaId: string | null, ativo = true) {
+  return useQuery({
+    queryKey: cc.marcas(conversaId ?? '-'),
+    enabled: !!conversaId && ativo,
+    queryFn: async () => (await rpc('conversa_marcas', { p_conversa: conversaId })) as MarcasConversa,
+  });
+}
+
+export function useEtiquetas(ativo = true) {
+  return useQuery({
+    queryKey: cc.etiquetas,
+    enabled: ativo,
+    staleTime: 60_000,
+    queryFn: async () => ((await rpc('conv_etiquetas_listar', {})) as Etiqueta[] | null) ?? [],
+  });
+}
+
+type Marcas = Pick<ConversaItem, 'fixada_em' | 'marcada_nao_lida' | 'etiquetas' | 'nao_lidas'>;
+
+/** Aplica a mudança na hora em todas as listas e nas marcas da conversa (o servidor confirma em seguida). */
+function corrigirMarcas(qc: QueryClient, id: string, mudar: (atual: Partial<Marcas>) => Partial<Marcas>) {
+  qc.setQueriesData<ConversaItem[]>({ queryKey: ['conversas', 'lista'] }, (lista) =>
+    lista?.map((c) => (c.id === id ? { ...c, ...mudar(c) } : c)));
+  qc.setQueryData<MarcasConversa>(cc.marcas(id), (m) => {
+    if (!m) return m;
+    const { nao_lidas: _n, ...resto } = mudar(m);
+    return { ...m, ...resto } as MarcasConversa;
+  });
+}
+
+function useMarca<A extends { id: string }>(fn: (a: A) => Promise<unknown>, otimista: (a: A, atual: Partial<Marcas>) => Partial<Marcas>,
+  sucesso?: (a: A) => string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onMutate: async (a) => {
+      await qc.cancelQueries({ queryKey: ['conversas', 'lista'] });
+      corrigirMarcas(qc, a.id, (c) => otimista(a, c));
+    },
+    onSuccess: (_d, a) => { if (sucesso) toast.success(sucesso(a)); },
+    onError: (e) => toast.error(mensagemErro(e)),
+    onSettled: () => invalidarConversas(qc, ['lista', 'marcas', 'etiquetas']),
+  });
+}
+
+/** "Marcar como não lida" / "Marcar como lida": só para quem está logado; não muda nada no WhatsApp do cliente. */
+export const useMarcarNaoLida = () => useMarca(
+  (a: { id: string; naoLida: boolean }) => rpc(a.naoLida ? 'conversa_marcar_nao_lida' : 'conversa_marcar_lida', { p_conversa: a.id }),
+  (a) => (a.naoLida ? { marcada_nao_lida: true } : { marcada_nao_lida: false, nao_lidas: 0 }),
+);
+
+/** Fixar no topo da lista (vale para a equipe toda). */
+export const useFixarConversa = () => useMarca(
+  (a: { id: string; fixar: boolean }) => rpc('conversa_fixar', { p_conversa: a.id, p_fixar: a.fixar }),
+  (a) => ({ fixada_em: a.fixar ? new Date().toISOString() : null }),
+  (a) => (a.fixar ? 'Conversa fixada no topo' : 'Conversa desafixada'),
+);
+
+/** Põe ou tira uma etiqueta da conversa. */
+export const useEtiquetarConversa = () => useMarca(
+  (a: { id: string; etiqueta: EtiquetaResumo; aplicar: boolean }) =>
+    rpc('conversa_etiquetar', { p_conversa: a.id, p_etiqueta: a.etiqueta.id, p_aplicar: a.aplicar }),
+  (a, c) => ({ etiquetas: alternarEtiqueta(c.etiquetas, a.etiqueta, a.aplicar) }),
+);
+
+export const useSalvarEtiqueta = () => useAcao(
+  (a: { id?: string | null; nome: string; cor: string }) => rpc('conv_etiqueta_salvar', { p_id: a.id ?? null, p_nome: a.nome, p_cor: a.cor }),
+  (a) => (a.id ? 'Etiqueta atualizada' : 'Etiqueta criada'),
+  ['etiquetas', 'lista', 'marcas'],
+);
+export const useExcluirEtiqueta = () => useAcao(
+  (id: string) => rpc('conv_etiqueta_excluir', { p_id: id }), 'Etiqueta excluída', ['etiquetas', 'lista', 'marcas'],
+);
 
 // ===== IA =====
 

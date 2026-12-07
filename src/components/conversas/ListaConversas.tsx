@@ -1,43 +1,59 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Inbox, MessageSquarePlus, Search, X } from 'lucide-react';
+import { AlertTriangle, Inbox, MessageSquarePlus, Pin, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ETAPA, FILTROS, PAPEL_DONO, type ConversaItem, type Etapa, type Filtro } from '@/lib/conversas/tipos';
+import { estaNaoLida } from '@/lib/conversas/etiquetas';
 import { nomeDaConversa, quandoNaLista } from '@/lib/conversas/formato';
 import { useAgora } from '@/hooks/conversas/useAgora';
 import { AvatarContato, ContadorNaoLidas, Espera, RotuloIA, Temperatura } from './pecas';
+import { FiltroEtiqueta, SelosEtiquetas } from './Etiquetas';
+import { MenuContextoConversa, MenuConversa, type AcoesMenuConversa, type EstadoMenuConversa } from './MenuConversa';
 
-export const ItemConversa = memo(function ItemConversa({ c, ativa, agora, aoAbrir, semDono }: {
+const estadoMenu = (c: ConversaItem): EstadoMenuConversa => ({
+  id: c.id, naoLida: estaNaoLida(c), fixada: !!c.fixada_em, arquivada: c.arquivada, etiquetas: c.etiquetas ?? [],
+});
+
+export const ItemConversa = memo(function ItemConversa({ c, ativa, agora, aoAbrir, semDono, acoes }: {
   c: ConversaItem; ativa: boolean; agora: number; aoAbrir: (id: string) => void;
   /** No app do corretor todas as conversas são dele: não repete o dono. */
   semDono?: boolean;
+  /** Equipe: menu da conversa (não lida, fixar, etiquetas) no "⋮", no clique direito e no toque longo. */
+  acoes?: AcoesMenuConversa;
 }) {
   const nome = nomeDaConversa(c);
   const etapa = ETAPA[c.etapa as Etapa];
-  return (
+  const naoLida = estaNaoLida(c);
+  const linha = (
+    <div className={cn('group relative border-b border-mm-borda-suave transition',
+      ativa ? 'bg-mm-lilas' : 'hover:bg-muted', naoLida && !ativa && 'bg-mm-rosa-palido/70', acoes && '[-webkit-touch-callout:none]')}>
     <button type="button" onClick={() => aoAbrir(c.id)} aria-current={ativa ? 'true' : undefined}
-      className={cn('group flex w-full items-center gap-3 border-b border-mm-borda-suave px-3 py-2.5 text-left transition',
-        ativa ? 'bg-mm-lilas' : 'hover:bg-muted', c.nao_lidas > 0 && !ativa && 'bg-mm-rosa-palido/70')}>
+      className="flex w-full items-center gap-3 px-3 py-2.5 text-left">
       <span className="relative">
         <AvatarContato nome={nome} chave={c.id} foto={c.foto_url} />
         {etapa && <span className={cn('absolute -bottom-0.5 -right-0.5 h-3.5 w-3.5 rounded-full border-2 border-card', etapa.ponto)} title={etapa.rotulo} />}
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">
-          <span className={cn('truncate text-[15px]', c.nao_lidas ? 'font-extrabold' : 'font-bold')}>{nome}</span>
+          <span className={cn('truncate text-[15px]', naoLida ? 'font-extrabold' : 'font-bold')}>{nome}</span>
           <Temperatura valor={c.temperatura} />
-          <span className={cn('ml-auto shrink-0 text-[11px] tabular-nums', c.nao_lidas ? 'font-bold text-primary' : 'text-muted-foreground')}>
+          <span className={cn('ml-auto shrink-0 text-[11px] tabular-nums', naoLida ? 'font-bold text-primary' : 'text-muted-foreground')}>
             {quandoNaLista(c.ultima_mensagem_em, new Date(agora))}
           </span>
         </span>
         <span className="mt-0.5 flex items-center gap-2">
-          <span className={cn('min-w-0 flex-1 truncate text-[13px]', c.nao_lidas ? 'text-foreground' : 'text-muted-foreground')}>
+          <span className={cn('min-w-0 flex-1 truncate text-[13px]', naoLida ? 'text-foreground' : 'text-muted-foreground')}>
             {c.ultima_direcao === 'saida' && <span className="text-muted-foreground">Você: </span>}
             {c.ultima_direcao === 'nota' && <span className="font-semibold text-mm-alerta">Nota: </span>}
             {c.ultima_previa ?? 'Conversa iniciada'}
           </span>
-          <ContadorNaoLidas n={c.nao_lidas} />
+          {c.fixada_em && (
+            <span className="shrink-0 text-muted-foreground" title="Fixada no topo pela equipe">
+              <Pin className="h-3.5 w-3.5 rotate-45" aria-hidden /><span className="sr-only">Fixada</span>
+            </span>
+          )}
+          <ContadorNaoLidas n={c.nao_lidas} marcada={!!c.marcada_nao_lida} />
         </span>
         <span className="mt-1 flex flex-wrap items-center gap-1.5">
           {c.aguardando_desde && <Espera desde={c.aguardando_desde} agora={agora} compacto />}
@@ -56,10 +72,18 @@ export const ItemConversa = memo(function ItemConversa({ c, ativa, agora, aoAbri
               <RotuloIA /> {c.sugestoes_abertas}
             </span>
           )}
+          <SelosEtiquetas etiquetas={c.etiquetas} />
         </span>
       </span>
     </button>
+    {acoes && (
+      // Computador: aparece ao passar o mouse ou com Tab. Celular: toque longo na linha (ou o menu do chat).
+      <MenuConversa c={estadoMenu(c)} rotulo={`Opções da conversa com ${nome}`} {...acoes}
+        className="absolute bottom-1.5 right-1.5 h-8 w-8 bg-card/95 text-muted-foreground opacity-0 shadow-sm transition-opacity hover:text-primary focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:hidden" />
+    )}
+    </div>
   );
+  return acoes ? <MenuContextoConversa c={estadoMenu(c)} {...acoes}>{linha}</MenuContextoConversa> : linha;
 });
 
 interface Props {
@@ -75,9 +99,15 @@ interface Props {
   totais?: Partial<Record<Filtro, number>>;
   erro?: boolean;
   aoTentar?: () => void;
+  /** Equipe: filtro por etiqueta e menu de cada conversa. */
+  etiqueta?: string | null;
+  aoEtiqueta?: (id: string | null) => void;
+  acoes?: AcoesMenuConversa;
 }
 
-export function ListaConversas({ conversas, carregando, filtro, aoFiltrar, busca, aoBuscar, ativa, aoAbrir, aoNova, totais, erro, aoTentar }: Props) {
+export function ListaConversas({
+  conversas, carregando, filtro, aoFiltrar, busca, aoBuscar, ativa, aoAbrir, aoNova, totais, erro, aoTentar, etiqueta, aoEtiqueta, acoes,
+}: Props) {
   const agora = useAgora(20_000);
   const [texto, setTexto] = useState(busca);
   const campo = useRef<HTMLInputElement>(null);
@@ -117,15 +147,18 @@ export function ListaConversas({ conversas, carregando, filtro, aoFiltrar, busca
             </button>
           )}
         </div>
-        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]" role="tablist" aria-label="Filtrar conversas">
-          {FILTROS.map((f) => (
-            <button key={f.valor} type="button" role="tab" aria-selected={filtro === f.valor} onClick={() => aoFiltrar(f.valor)}
-              className={cn('shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition',
-                filtro === f.valor ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-primary')}>
-              {f.rotulo}
-              {totais?.[f.valor] ? <span className="ml-1 opacity-80 tabular-nums">{totais[f.valor]}</span> : null}
-            </button>
-          ))}
+        <div className="flex items-center gap-1.5">
+          <div className="-mx-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]" role="tablist" aria-label="Filtrar conversas">
+            {FILTROS.map((f) => (
+              <button key={f.valor} type="button" role="tab" aria-selected={filtro === f.valor} onClick={() => aoFiltrar(f.valor)}
+                className={cn('shrink-0 rounded-full border px-3 py-1.5 text-xs font-bold transition',
+                  filtro === f.valor ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-primary')}>
+                {f.rotulo}
+                {totais?.[f.valor] ? <span className="ml-1 opacity-80 tabular-nums">{totais[f.valor]}</span> : null}
+              </button>
+            ))}
+          </div>
+          {aoEtiqueta && <FiltroEtiqueta valor={etiqueta ?? null} aoMudar={aoEtiqueta} aoGerenciar={() => acoes?.aoGerenciarEtiquetas?.()} />}
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -145,13 +178,24 @@ export function ListaConversas({ conversas, carregando, filtro, aoFiltrar, busca
         ) : conversas.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-14 text-center">
             <span className="mb-3 rounded-full bg-mm-lilas p-3"><Inbox className="h-6 w-6 text-primary" /></span>
-            <p className="font-extrabold">{busca ? 'Nada encontrado' : filtro === 'sem_resposta' ? 'Ninguém esperando resposta' : 'Nenhuma conversa aqui'}</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {busca ? 'Tente outro nome ou parte do telefone.' : filtro === 'sem_resposta' ? 'Todos os clientes foram respondidos.' : 'Quando um cliente escrever para o número da MeMude, a conversa aparece aqui.'}
+            <p className="font-extrabold">
+              {busca ? 'Nada encontrado' : filtro === 'sem_resposta' ? 'Ninguém esperando resposta' : filtro === 'nao_lidas' ? 'Tudo lido' : 'Nenhuma conversa aqui'}
             </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {busca ? 'Tente outro nome ou parte do telefone.'
+                : etiqueta ? 'Nenhuma conversa com esta etiqueta neste filtro.'
+                : filtro === 'sem_resposta' ? 'Todos os clientes foram respondidos.'
+                : filtro === 'nao_lidas' ? 'Nenhuma conversa com mensagem nova ou marcada como não lida.'
+                : 'Quando um cliente escrever para o número da MeMude, a conversa aparece aqui.'}
+            </p>
+            {etiqueta && aoEtiqueta && (
+              <button type="button" onClick={() => aoEtiqueta(null)} className="mt-3 rounded-full border-[1.5px] border-primary px-4 py-1.5 text-sm font-bold text-primary">
+                Mostrar todas as etiquetas
+              </button>
+            )}
           </div>
         ) : (
-          conversas.map((c) => <ItemConversa key={c.id} c={c} ativa={c.id === ativa} agora={agora} aoAbrir={aoAbrir} />)
+          conversas.map((c) => <ItemConversa key={c.id} c={c} ativa={c.id === ativa} agora={agora} aoAbrir={aoAbrir} acoes={acoes} />)
         )}
       </div>
     </div>

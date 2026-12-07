@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Bell, BellOff, BellRing, Gauge, Inbox, PanelRight, Smartphone, Zap } from 'lucide-react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
@@ -8,7 +8,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { useAlertas, useConversa, useListaConversas, useTempoRealConversas } from '@/hooks/conversas/dados';
+import {
+  useAlertas, useConversa, useListaConversas, useMarcarNaoLida, useMarcasConversa, useTempoRealConversas,
+} from '@/hooks/conversas/dados';
 import { useMensagensDoServiceWorker, usePush } from '@/hooks/conversas/usePush';
 import { nomeDaConversa } from '@/lib/conversas/formato';
 import type { Filtro } from '@/lib/conversas/tipos';
@@ -20,6 +22,8 @@ import { DesempenhoPainel } from '@/components/conversas/DesempenhoPainel';
 import { NumerosPainel } from '@/components/conversas/NumerosPainel';
 import { RespostasRapidasPainel } from '@/components/conversas/RespostasRapidasPainel';
 import { NovaConversaDialog } from '@/components/conversas/NovaConversaDialog';
+import { GerenciarEtiquetasDialog, SelosEtiquetas } from '@/components/conversas/Etiquetas';
+import { MenuConversa, type AcoesMenuConversa } from '@/components/conversas/MenuConversa';
 import { Simbolo } from '@/components/app/Marca';
 
 type Aba = 'caixa' | 'alertas' | 'desempenho' | 'respostas' | 'numeros';
@@ -44,7 +48,7 @@ function BotaoPush() {
 }
 
 export default function ConversasPage() {
-  const { isAdmin, user } = useAuth();
+  const { isAdmin, isComercial, user } = useAuth();
   const mobile = useIsMobile();
   const [params, setParams] = useSearchParams();
   const aba = (params.get('aba') as Aba) || 'caixa';
@@ -54,10 +58,13 @@ export default function ConversasPage() {
   const [fichaAberta, setFichaAberta] = useState(true);
   const [fichaMovel, setFichaMovel] = useState(false);
   const [nova, setNova] = useState(false);
+  // Etiquetas (só equipe): filtro da lista e janela de gerenciar
+  const [etiqueta, setEtiqueta] = useState<string | null>(null);
+  const [gerenciando, setGerenciando] = useState(false);
 
   useTempoRealConversas();
   useMensagensDoServiceWorker();
-  const { data: conversas = [], isLoading, isError, refetch } = useListaConversas(filtro, busca);
+  const { data: conversas = [], isLoading, isError, refetch } = useListaConversas(filtro, busca, true, isComercial ? etiqueta : null);
   const { data: alertas = [] } = useAlertas();
   const daLista = useMemo(() => conversas.find((c) => c.id === ativa) ?? null, [conversas, ativa]);
   const { data: detalhe } = useConversa(daLista ? null : ativa);
@@ -83,6 +90,30 @@ export default function ConversasPage() {
     }, { replace: true });
   }, [setParams]);
   const abrir = useCallback((id: string) => mudar({ aba: null, c: id }), [mudar]);
+
+  // Menu da conversa (lista e cabeçalho). Marcar como não lida a conversa aberta fecha ela, para continuar não lida.
+  const ativaRef = useRef(ativa);
+  ativaRef.current = ativa;
+  const acoesMenu = useMemo<AcoesMenuConversa>(() => ({
+    aoMarcarNaoLida: (id) => { if (id === ativaRef.current) mudar({ c: null }); },
+    aoGerenciarEtiquetas: () => setGerenciando(true),
+  }), [mudar]);
+  const { data: marcas, isSuccess: marcasProntas } = useMarcasConversa(ativa, isComercial);
+  const { mutate: marcarLeitura } = useMarcarNaoLida();
+  // Abrir a conversa tira a marca "não lida" (também quando não há mensagem nova do cliente para o chat marcar como lida)
+  const conferida = useRef<string | null>(null);
+  const marcada = daLista ? !!daLista.marcada_nao_lida : marcasProntas ? !!marcas?.marcada_nao_lida : null;
+  useEffect(() => {
+    if (!ativa) { conferida.current = null; return; }
+    if (conferida.current === ativa || marcada == null) return;
+    conferida.current = ativa;
+    if (marcada) marcarLeitura({ id: ativa, naoLida: false });
+  }, [ativa, marcada, marcarLeitura]);
+  const etiquetasAbertas = marcas?.etiquetas ?? daLista?.etiquetas ?? [];
+  const estadoAberta = ativa ? {
+    id: ativa, naoLida: !!marcas?.marcada_nao_lida, fixada: !!(marcas ? marcas.fixada_em : daLista?.fixada_em),
+    arquivada: !!(daLista?.arquivada ?? detalhe?.arquivada), etiquetas: etiquetasAbertas,
+  } : null;
 
   // Título da aba do navegador mostra quantos clientes esperam resposta
   useEffect(() => {
@@ -142,7 +173,8 @@ export default function ConversasPage() {
             {mostrarLista && (
               <div className="flex w-full min-w-0 flex-col border-r border-mm-borda-suave md:w-[340px] lg:w-[380px] md:shrink-0">
                 <ListaConversas conversas={conversas} carregando={isLoading} erro={isError} aoTentar={() => refetch()} filtro={filtro} aoFiltrar={setFiltro}
-                  busca={busca} aoBuscar={setBusca} ativa={ativa} aoAbrir={abrir} aoNova={() => setNova(true)} />
+                  busca={busca} aoBuscar={setBusca} ativa={ativa} aoAbrir={abrir} aoNova={() => setNova(true)}
+                  etiqueta={etiqueta} aoEtiqueta={isComercial ? setEtiqueta : undefined} acoes={isComercial ? acoesMenu : undefined} />
               </div>
             )}
             {mostrarChat && (
@@ -156,15 +188,19 @@ export default function ConversasPage() {
                         aoVoltar={mobile ? () => mudar({ c: null }) : undefined}
                         aoAbrirFicha={() => (mobile || window.innerWidth < 1280 ? setFichaMovel(true) : setFichaAberta((v) => !v))}
                         acoes={(
-                          <Button variant="ghost" size="icon" className="shrink-0" aria-label="Ficha do cliente"
-                            onClick={() => (mobile || window.innerWidth < 1280 ? setFichaMovel(true) : setFichaAberta((v) => !v))}>
-                            <PanelRight className="h-5 w-5" />
-                          </Button>
+                          <>
+                            {isComercial && <SelosEtiquetas etiquetas={etiquetasAbertas} max={3} className="hidden lg:inline-flex" />}
+                            {isComercial && estadoAberta && <MenuConversa c={estadoAberta} rotulo="Mais opções da conversa" {...acoesMenu} />}
+                            <Button variant="ghost" size="icon" className="shrink-0" aria-label="Ficha do cliente"
+                              onClick={() => (mobile || window.innerWidth < 1280 ? setFichaMovel(true) : setFichaAberta((v) => !v))}>
+                              <PanelRight className="h-5 w-5" />
+                            </Button>
+                          </>
                         )} />
                     </div>
                     {fichaAberta && (
                       <aside className="hidden w-[340px] shrink-0 overflow-y-auto border-l border-mm-borda-suave bg-card xl:block" aria-label="Ficha do cliente">
-                        <PainelCliente conversaId={ativa} equipe />
+                        <PainelCliente conversaId={ativa} equipe aoGerenciarEtiquetas={() => setGerenciando(true)} />
                       </aside>
                     )}
                   </>
@@ -194,10 +230,11 @@ export default function ConversasPage() {
       <Sheet open={fichaMovel && !!ativa} onOpenChange={setFichaMovel}>
         <SheetContent side="right" className="tema-memude w-full overflow-y-auto bg-card p-0 text-foreground sm:max-w-md">
           <SheetTitle className="sr-only">Ficha do cliente</SheetTitle>
-          {ativa && <PainelCliente conversaId={ativa} equipe />}
+          {ativa && <PainelCliente conversaId={ativa} equipe aoGerenciarEtiquetas={() => setGerenciando(true)} />}
         </SheetContent>
       </Sheet>
       <NovaConversaDialog aberto={nova} aoFechar={() => setNova(false)} aoAbrir={abrir} />
+      {isComercial && <GerenciarEtiquetasDialog aberto={gerenciando} aoFechar={() => setGerenciando(false)} />}
     </DashboardLayout>
   );
 }

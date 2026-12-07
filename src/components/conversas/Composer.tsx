@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   CalendarClock, FileText, Mic, Paperclip, SendHorizontal, Smile, StickyNote, Trash2, X, Zap,
 } from 'lucide-react';
@@ -36,9 +36,11 @@ interface Props {
   aoSairNota?: () => void;
   /** Texto para pôr na caixa (ex.: modelo de apresentação); muda quando  muda. */
   preencher?: { texto: string; n: number } | null;
+  /** Botões extras ao lado das respostas rápidas (ex.: kit de recepção, só na tela da equipe). */
+  ferramentas?: ReactNode;
 }
 
-export function Composer({ conversaId, podeResponder, bloqueio, respondeA, limparResposta, sugestao, permitirNota = true, compacto, notaControlada, aoSairNota, preencher }: Props) {
+export function Composer({ conversaId, podeResponder, bloqueio, respondeA, limparResposta, sugestao, permitirNota = true, compacto, notaControlada, aoSairNota, preencher, ferramentas }: Props) {
   const chaveRascunho = `memude:rascunho:${conversaId}`;
   const [texto, setTexto] = useState(() => sessionStorage.getItem(chaveRascunho) ?? '');
   const [notaLocal, setNotaLocal] = useState(false);
@@ -272,6 +274,7 @@ export function Composer({ conversaId, podeResponder, bloqueio, respondeA, limpa
                 <TooltipContent className="tema-memude">Respostas rápidas (digite /)</TooltipContent>
               </Tooltip>
             )}
+            {!nota && ferramentas}
           </div>
           <div className={cn('flex min-w-0 flex-1 items-end rounded-3xl border px-3.5 py-2 transition focus-within:ring-[3px]',
             nota ? 'border-mm-alerta/40 bg-mm-alerta-fundo focus-within:ring-mm-alerta/20' : 'border-input bg-card focus-within:border-primary focus-within:ring-primary/15')}>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Bell, BellOff, BellRing, Gauge, Inbox, PanelRight, Smartphone, Zap } from 'lucide-react';
+import { Bell, BellOff, BellRing, Gauge, Inbox, NotebookPen, PanelRight, Smartphone, Zap } from 'lucide-react';
+import { toast } from 'sonner';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
@@ -21,10 +22,30 @@ import { AlertasPainel } from '@/components/conversas/AlertasPainel';
 import { DesempenhoPainel } from '@/components/conversas/DesempenhoPainel';
 import { NumerosPainel } from '@/components/conversas/NumerosPainel';
 import { RespostasRapidasPainel } from '@/components/conversas/RespostasRapidasPainel';
-import { NovaConversaDialog } from '@/components/conversas/NovaConversaDialog';
 import { GerenciarEtiquetasDialog, SelosEtiquetas } from '@/components/conversas/Etiquetas';
 import { MenuConversa, type AcoesMenuConversa } from '@/components/conversas/MenuConversa';
+import { NovaConversaDialog, type NovaConversaInicial } from '@/components/conversas/NovaConversaDialog';
+import { KitRecepcao } from '@/components/conversas/KitRecepcao';
+import { TelefoneClicavelContext } from '@/components/conversas/telefoneClicavel';
+import { conversaPorTelefone, useEhAnotacoes } from '@/hooks/conversas/recepcao';
+import { mensagemErro } from '@/lib/conversas/servidor';
 import { Simbolo } from '@/components/app/Marca';
+
+/** Conversa "Mensagens para mim" do número: só leitura no Connect, sem cliente, sem IA. */
+const BLOQUEIO_ANOTACOES = 'Anotações do número: aqui aparece o que foi escrito em "Mensagens para mim" no celular. '
+  + 'O Connect não envia nada nesta conversa. Clique num telefone da lista para abrir a conversa dele.';
+
+function PainelAnotacoes() {
+  return (
+    <div className="space-y-2 p-4 text-sm">
+      <p className="flex items-center gap-2 text-[15px] font-extrabold"><NotebookPen className="h-4 w-4 text-primary" aria-hidden /> Anotações do número</p>
+      <p className="text-muted-foreground">
+        É a conversa do número da MeMude com ele mesmo ("Mensagens para mim" no WhatsApp). Não tem cliente, não vai para corretor e a IA não analisa.
+      </p>
+      <p className="text-muted-foreground">Cole listas de contatos aqui pelo celular: cada telefone vira link para abrir ou começar a conversa.</p>
+    </div>
+  );
+}
 
 type Aba = 'caixa' | 'alertas' | 'desempenho' | 'respostas' | 'numeros';
 
@@ -61,6 +82,8 @@ export default function ConversasPage() {
   // Etiquetas (só equipe): filtro da lista e janela de gerenciar
   const [etiqueta, setEtiqueta] = useState<string | null>(null);
   const [gerenciando, setGerenciando] = useState(false);
+  const [novaInicial, setNovaInicial] = useState<NovaConversaInicial | null>(null);
+  const anotacoes = useEhAnotacoes(ativa);
 
   useTempoRealConversas();
   useMensagensDoServiceWorker();
@@ -114,6 +137,17 @@ export default function ConversasPage() {
     id: ativa, naoLida: !!marcas?.marcada_nao_lida, fixada: !!(marcas ? marcas.fixada_em : daLista?.fixada_em),
     arquivada: !!(daLista?.arquivada ?? detalhe?.arquivada), etiquetas: etiquetasAbertas,
   } : null;
+  // Telefone clicado numa mensagem: abre a conversa daquele número ou começa uma nova (com o nome da lista, se houver)
+  const abrirTelefone = useCallback(async (telefone: string, nome: string | null) => {
+    try {
+      const id = await conversaPorTelefone(telefone);
+      if (id) { abrir(id); return; }
+      setNovaInicial({ telefone, nome });
+      setNova(true);
+    } catch (e) {
+      toast.error(mensagemErro(e));
+    }
+  }, [abrir]);
 
   // Título da aba do navegador mostra quantos clientes esperam resposta
   useEffect(() => {
@@ -182,9 +216,13 @@ export default function ConversasPage() {
                 {ativa ? (
                   <>
                     <div className="min-w-0 flex-1">
+                      {/* Só a equipe: telefones no texto das mensagens viram link (no app do corretor ficam como texto) */}
+                      <TelefoneClicavelContext.Provider value={abrirTelefone}>
                       <ChatConversa key={ativa} conversaId={ativa}
                         nome={atual ? nomeDaConversa(atual) : 'Conversa'} foto={atual?.foto_url} telefone={atual?.telefone ?? ''} etapa={atual?.etapa ?? 'novo'}
-                        numeroNome={atual?.numero_nome} numeroStatus={atual?.numero_status} podeResponder lerNoWhatsApp={lerNoWhatsApp}
+                        numeroNome={atual?.numero_nome} numeroStatus={atual?.numero_status} podeResponder={!anotacoes} lerNoWhatsApp={lerNoWhatsApp}
+                        bloqueio={anotacoes ? BLOQUEIO_ANOTACOES : undefined}
+                        ferramentas={anotacoes ? undefined : (usar) => <KitRecepcao conversaId={ativa} aoUsar={usar} />}
                         aoVoltar={mobile ? () => mudar({ c: null }) : undefined}
                         aoAbrirFicha={() => (mobile || window.innerWidth < 1280 ? setFichaMovel(true) : setFichaAberta((v) => !v))}
                         acoes={(
@@ -197,10 +235,11 @@ export default function ConversasPage() {
                             </Button>
                           </>
                         )} />
+                      </TelefoneClicavelContext.Provider>
                     </div>
                     {fichaAberta && (
                       <aside className="hidden w-[340px] shrink-0 overflow-y-auto border-l border-mm-borda-suave bg-card xl:block" aria-label="Ficha do cliente">
-                        <PainelCliente conversaId={ativa} equipe aoGerenciarEtiquetas={() => setGerenciando(true)} />
+                        {anotacoes ? <PainelAnotacoes /> : <PainelCliente conversaId={ativa} equipe aoGerenciarEtiquetas={() => setGerenciando(true)} />}
                       </aside>
                     )}
                   </>
@@ -230,10 +269,10 @@ export default function ConversasPage() {
       <Sheet open={fichaMovel && !!ativa} onOpenChange={setFichaMovel}>
         <SheetContent side="right" className="tema-memude w-full overflow-y-auto bg-card p-0 text-foreground sm:max-w-md">
           <SheetTitle className="sr-only">Ficha do cliente</SheetTitle>
-          {ativa && <PainelCliente conversaId={ativa} equipe aoGerenciarEtiquetas={() => setGerenciando(true)} />}
+          {ativa && (anotacoes ? <PainelAnotacoes /> : <PainelCliente conversaId={ativa} equipe aoGerenciarEtiquetas={() => setGerenciando(true)} />)}
         </SheetContent>
       </Sheet>
-      <NovaConversaDialog aberto={nova} aoFechar={() => setNova(false)} aoAbrir={abrir} />
+      <NovaConversaDialog aberto={nova} aoFechar={() => { setNova(false); setNovaInicial(null); }} aoAbrir={abrir} inicial={novaInicial} />
       {isComercial && <GerenciarEtiquetasDialog aberto={gerenciando} aoFechar={() => setGerenciando(false)} />}
     </DashboardLayout>
   );

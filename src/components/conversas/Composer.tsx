@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
-  FileText, Mic, Paperclip, SendHorizontal, Smile, StickyNote, Trash2, X, Zap,
+  CalendarClock, FileText, Mic, Paperclip, SendHorizontal, Smile, StickyNote, Trash2, X, Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -11,6 +11,8 @@ import { duracao, semAssinatura, tamanhoArquivo } from '@/lib/conversas/formato'
 import type { MensagemLocal, Sugestao } from '@/lib/conversas/tipos';
 import { useDecidirSugestao, useEnviarMensagem, useRespostasRapidas } from '@/hooks/conversas/dados';
 import { useGravador } from '@/hooks/conversas/useGravador';
+import { useProgramarMensagem } from '@/hooks/conversas/programadas';
+import { ProgramarDialog } from './MensagensProgramadas';
 import { RotuloIA } from './pecas';
 
 const EMOJIS = ['😊', '😀', '😄', '🙂', '😉', '😍', '🥰', '🤩', '😅', '😂', '🙏', '👍', '👏', '🙌', '💪', '🤝', '👋', '✅', '✔️', '❤️', '💜', '💙', '🔥', '⭐', '✨', '🎉', '🥳', '🏠', '🏡', '🏢', '🔑', '📍', '📅', '🕐', '📄', '📎', '📸', '🎥', '📞', '💬', '💰', '💵', '📈', '🚗', '🌊', '☀️', '🌳', '👀', '🤔', '😮', '😢', '😔', '🙃', '😎', '🤗', '👌', '☝️', '👉', '⬇️', '❗', '❓', '⏳', '🎁', '🍀'];
@@ -56,6 +58,8 @@ export function Composer({ conversaId, podeResponder, bloqueio, respondeA, limpa
   const decidir = useDecidirSugestao();
   const { data: respostas = [] } = useRespostasRapidas();
   const grav = useGravador();
+  const [programando, setProgramando] = useState(false);
+  const programar = useProgramarMensagem();
 
   // Rascunho por conversa
   // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao trocar de conversa
@@ -287,6 +291,18 @@ export function Composer({ conversaId, podeResponder, bloqueio, respondeA, limpa
               </Tooltip>
             )}
           </div>
+          {/* Programar envio: ao lado do enviar, só para mensagem ao cliente */}
+          {podeEnviar && !nota && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button size="icon" variant="ghost" className="h-11 w-11 shrink-0 rounded-full text-muted-foreground hover:text-primary"
+                  onClick={() => setProgramando(true)} aria-label="Programar envio" aria-haspopup="dialog">
+                  <CalendarClock className="h-5 w-5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent className="tema-memude">Programar envio</TooltipContent>
+            </Tooltip>
+          )}
           {podeEnviar || nota ? (
             <Button size="icon" variant="acao" className={cn('h-11 w-11 shrink-0 transition active:scale-95', nota && 'bg-mm-alerta text-mm-alerta-fundo hover:bg-mm-alerta/90')}
               onClick={mandar} disabled={!podeEnviar} aria-label={nota ? 'Salvar nota' : 'Enviar'}>
@@ -299,6 +315,13 @@ export function Composer({ conversaId, podeResponder, bloqueio, respondeA, limpa
           )}
         </div>
       )}
+
+      <ProgramarDialog aberto={programando} aoFechar={() => setProgramando(false)} texto={texto} salvando={programar.isPending}
+        bloqueio={arquivo ? 'Por enquanto só dá para programar texto. Remova o anexo para programar, ou envie agora.' : null}
+        aviso={respondeA ? 'A mensagem sai sem a citação da mensagem que você está respondendo.' : null}
+        aoConfirmar={(t, instante) => programar.mutate({ conversaId, texto: t, enviarEm: instante }, {
+          onSuccess: () => { setProgramando(false); setTexto(''); limparResposta(); },
+        })} />
     </div>
   );
 }

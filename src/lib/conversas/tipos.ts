@@ -1,9 +1,15 @@
 import type { Database } from '@/integrations/supabase/types';
+import type { EtiquetaResumo } from './etiquetas';
 
 type Fn = Database['public']['Functions'];
 type Tab = Database['public']['Tables'];
 
-export type ConversaItem = Fn['conversas_listar']['Returns'][number];
+/**
+ * Campos novos de conversas_listar (migração 20261207140300), até os tipos gerados do Supabase serem atualizados.
+ * Fixada e etiquetas vêm só para a equipe (nulos para o corretor); marcada_nao_lida é de quem está logado.
+ */
+export interface MarcasDaLista { fixada_em?: string | null; marcada_nao_lida?: boolean | null; etiquetas?: EtiquetaResumo[] | null }
+export type ConversaItem = Fn['conversas_listar']['Returns'][number] & MarcasDaLista;
 export type Mensagem = Tab['mensagens']['Row'];
 export type Sugestao = Tab['ia_sugestoes']['Row'];
 export type Alerta = Tab['conv_alertas']['Row'];
@@ -55,6 +61,7 @@ export const FILTROS = [
   { valor: 'todas', rotulo: 'Todas' },
   { valor: 'minhas', rotulo: 'Minhas' },
   { valor: 'sem_resposta', rotulo: 'Aguardando' },
+  { valor: 'nao_lidas', rotulo: 'Não lidas' },
   { valor: 'sdr', rotulo: 'SDR' },
   { valor: 'corretores', rotulo: 'Corretores' },
   { valor: 'arquivadas', rotulo: 'Arquivadas' },

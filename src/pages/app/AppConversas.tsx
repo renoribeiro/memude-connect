@@ -11,6 +11,7 @@ import { useAgora } from '@/hooks/conversas/useAgora';
 import { LIMITE_LISTA, useListaConversas } from '@/hooks/conversas/dados';
 import { nomeDaConversa } from '@/lib/conversas/formato';
 import { plural } from '@/lib/conversas/agenda';
+import { estaNaoLida } from '@/lib/conversas/etiquetas';
 import type { ConversaItem } from '@/lib/conversas/tipos';
 
 const FILTROS = [
@@ -41,7 +42,7 @@ export default function AppConversas({ conversas, carregando, erro, tentar, ativ
     const t = busca.trim().toLowerCase();
     const d = t.replace(/\D/g, '');
     const base = filtro === 'arquivadas' ? arquivadas : conversas;
-    return base.filter((c) => (filtro === 'aguardando' ? !!c.aguardando_desde : filtro === 'nao_lidas' ? c.nao_lidas > 0 : true)
+    return base.filter((c) => (filtro === 'aguardando' ? !!c.aguardando_desde : filtro === 'nao_lidas' ? estaNaoLida(c) : true)
       && (!t || nomeDaConversa(c).toLowerCase().includes(t) || (d.length >= 3 && c.telefone.includes(d))));
   }, [conversas, arquivadas, filtro, busca]);
   const aguardando = conversas.filter((c) => c.aguardando_desde).length;

@@ -9,6 +9,7 @@ import { nomeDaConversa, quandoNaLista } from '@/lib/conversas/formato';
 import { useAgora } from '@/hooks/conversas/useAgora';
 import { AvatarContato, ContadorNaoLidas, Espera, RotuloIA, Temperatura } from './pecas';
 import { FiltroEtiqueta, SelosEtiquetas } from './Etiquetas';
+import { FiltroChip } from './FiltroChip';
 import { MenuContextoConversa, MenuConversa, type AcoesMenuConversa, type EstadoMenuConversa } from './MenuConversa';
 
 const estadoMenu = (c: ConversaItem): EstadoMenuConversa => ({
@@ -102,11 +103,14 @@ interface Props {
   /** Equipe: filtro por etiqueta e menu de cada conversa. */
   etiqueta?: string | null;
   aoEtiqueta?: (id: string | null) => void;
+  /** Equipe: filtro por chip (número da MeMude). */
+  numero?: string | null;
+  aoNumero?: (id: string | null) => void;
   acoes?: AcoesMenuConversa;
 }
 
 export function ListaConversas({
-  conversas, carregando, filtro, aoFiltrar, busca, aoBuscar, ativa, aoAbrir, aoNova, totais, erro, aoTentar, etiqueta, aoEtiqueta, acoes,
+  conversas, carregando, filtro, aoFiltrar, busca, aoBuscar, ativa, aoAbrir, aoNova, totais, erro, aoTentar, etiqueta, aoEtiqueta, numero, aoNumero, acoes,
 }: Props) {
   const agora = useAgora(20_000);
   const [texto, setTexto] = useState(busca);
@@ -158,6 +162,7 @@ export function ListaConversas({
               </button>
             ))}
           </div>
+          {aoNumero && <FiltroChip valor={numero ?? null} aoMudar={aoNumero} />}
           {aoEtiqueta && <FiltroEtiqueta valor={etiqueta ?? null} aoMudar={aoEtiqueta} aoGerenciar={() => acoes?.aoGerenciarEtiquetas?.()} />}
         </div>
       </div>

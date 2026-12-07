@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
-  useAlertas, useConversa, useEtiquetas, useListaConversas, useMarcarNaoLida, useMarcasConversa, useTempoRealConversas,
+  useAlertas, useConversa, useEtiquetas, useListaConversas, useNumeros, useMarcarNaoLida, useMarcasConversa, useTempoRealConversas,
 } from '@/hooks/conversas/dados';
 import { useMensagensDoServiceWorker, usePush } from '@/hooks/conversas/usePush';
 import { nomeDaConversa } from '@/lib/conversas/formato';
@@ -49,6 +49,8 @@ function PainelAnotacoes() {
 
 type Aba = 'caixa' | 'alertas' | 'desempenho' | 'respostas' | 'numeros';
 
+const CHAVE_CHIP = 'memude:conversas:chip';
+
 function BotaoPush() {
   const { estado, ocupado, ativar, desativar } = usePush();
   if (estado === 'carregando' || estado === 'indisponivel' || estado === 'instalar') return null;
@@ -86,13 +88,26 @@ export default function ConversasPage() {
   useEffect(() => {
     if (etiqueta && etiquetasEquipe && !etiquetasEquipe.some((e) => e.id === etiqueta)) setEtiqueta(null);
   }, [etiqueta, etiquetasEquipe]);
+  // Filtro por chip (só equipe), lembrado neste aparelho. Padrão: todos os chips (nenhuma conversa fica escondida)
+  const [numero, setNumeroEstado] = useState<string | null>(() => {
+    try { return localStorage.getItem(CHAVE_CHIP) || null; } catch { return null; }
+  });
+  const setNumero = useCallback((id: string | null) => {
+    setNumeroEstado(id);
+    try { if (id) localStorage.setItem(CHAVE_CHIP, id); else localStorage.removeItem(CHAVE_CHIP); } catch { /* sem armazenamento */ }
+  }, []);
+  const { data: numerosEquipe } = useNumeros(isComercial);
+  useEffect(() => {
+    // Chip desativado ou removido: volta para todos
+    if (numero && numerosEquipe && !numerosEquipe.some((n) => n.id === numero && n.ativo)) setNumero(null);
+  }, [numero, numerosEquipe, setNumero]);
   const [gerenciando, setGerenciando] = useState(false);
   const [novaInicial, setNovaInicial] = useState<NovaConversaInicial | null>(null);
   const anotacoes = useEhAnotacoes(ativa);
 
   useTempoRealConversas();
   useMensagensDoServiceWorker();
-  const { data: conversas = [], isLoading, isError, refetch } = useListaConversas(filtro, busca, true, isComercial ? etiqueta : null);
+  const { data: conversas = [], isLoading, isError, refetch } = useListaConversas(filtro, busca, true, isComercial ? etiqueta : null, isComercial ? numero : null);
   const { data: alertas = [] } = useAlertas();
   const daLista = useMemo(() => conversas.find((c) => c.id === ativa) ?? null, [conversas, ativa]);
   const { data: detalhe } = useConversa(daLista ? null : ativa);
@@ -213,7 +228,7 @@ export default function ConversasPage() {
               <div className="flex w-full min-w-0 flex-col border-r border-mm-borda-suave md:w-[340px] lg:w-[380px] md:shrink-0">
                 <ListaConversas conversas={conversas} carregando={isLoading} erro={isError} aoTentar={() => refetch()} filtro={filtro} aoFiltrar={setFiltro}
                   busca={busca} aoBuscar={setBusca} ativa={ativa} aoAbrir={abrir} aoNova={() => setNova(true)}
-                  etiqueta={etiqueta} aoEtiqueta={isComercial ? setEtiqueta : undefined} acoes={isComercial ? acoesMenu : undefined} />
+                  etiqueta={etiqueta} aoEtiqueta={isComercial ? setEtiqueta : undefined} numero={numero} aoNumero={isComercial ? setNumero : undefined} acoes={isComercial ? acoesMenu : undefined} />
               </div>
             )}
             {mostrarChat && (

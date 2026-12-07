@@ -8,8 +8,10 @@ import type { MensagemLocal } from '@/lib/conversas/tipos';
 import { useQueryClient } from '@tanstack/react-query';
 import { cc, useEnviarMensagem, useMarcarLida, useMensagens, useReenviar, useSugestoes } from '@/hooks/conversas/dados';
 import { useAuth } from '@/hooks/useAuth';
+import { useMensagensProgramadas } from '@/hooks/conversas/programadas';
 import { Bolha } from './Bolha';
 import { Composer } from './Composer';
+import { FaixaProgramadas, SeloProgramadas } from './MensagensProgramadas';
 import { AvatarContato, EtapaBadge } from './pecas';
 
 interface Props {
@@ -50,6 +52,7 @@ export function ChatConversa({
   const [limite, setLimite] = useState(120);
   const { data: msgs = [], isLoading, isFetching } = useMensagens(conversaId, limite);
   const { data: sugestoes = [] } = useSugestoes(conversaId);
+  const { data: programadas = [] } = useMensagensProgramadas(conversaId);
   const reenviar = useReenviar();
   const enviar = useEnviarMensagem();
   const qc = useQueryClient();
@@ -153,6 +156,7 @@ export function ChatConversa({
           </span>
         </button>
         {!compacto && <EtapaBadge etapa={etapa} className="hidden md:inline-flex" />}
+        <SeloProgramadas itens={programadas} />
         {acoes}
       </header>
 
@@ -227,6 +231,7 @@ export function ChatConversa({
         )}
       </div>
 
+      <FaixaProgramadas conversaId={conversaId} itens={programadas} podeResponder={podeResponder} />
       <Composer conversaId={conversaId} podeResponder={podeResponder} respondeA={respondeA} limparResposta={() => setRespondeA(null)}
         sugestao={sugestaoResposta} compacto={compacto} notaControlada={notaInterna} aoSairNota={aoSairNota} preencher={preencher} />
     </div>

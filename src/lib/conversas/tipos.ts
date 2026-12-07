@@ -8,6 +8,16 @@ export type Mensagem = Tab['mensagens']['Row'];
 export type Sugestao = Tab['ia_sugestoes']['Row'];
 export type Alerta = Tab['conv_alertas']['Row'];
 export type Numero = Tab['conv_numeros']['Row'];
+
+/** Para que serve cada número: qualificação (SDR, antes da visita) ou pós-visita (corretor e closer, depois do aceite). */
+export type FuncaoNumero = 'geral' | 'qualificacao' | 'pos_visita';
+export const FUNCOES_NUMERO: { valor: FuncaoNumero; rotulo: string; descricao: string }[] = [
+  { valor: 'qualificacao', rotulo: 'Qualificação', descricao: 'SDR recebe e qualifica o lead, até o corretor aceitar a visita' },
+  { valor: 'pos_visita', rotulo: 'Pós-visita', descricao: 'Corretor e closer falam com o cliente depois do aceite' },
+  { valor: 'geral', rotulo: 'Geral', descricao: 'Um número só para tudo (como antes)' },
+];
+export const funcaoDoNumero = (n: Pick<Numero, 'id'> & { funcao?: string | null }): FuncaoNumero =>
+  n.funcao === 'qualificacao' || n.funcao === 'pos_visita' ? n.funcao : 'geral';
 export type RespostaRapida = Tab['respostas_rapidas']['Row'];
 export type ClienteCorretor = Fn['corretor_meus_clientes']['Returns'][number];
 export type Convite = Fn['corretor_meus_convites']['Returns'][number];

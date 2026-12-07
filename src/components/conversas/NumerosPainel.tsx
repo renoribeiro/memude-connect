@@ -15,7 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EstadoVazio } from '@/components/comercial/ui';
 import { haQuanto, telefoneLegivel } from '@/lib/conversas/formato';
 import { chamarFuncao, mensagemErro } from '@/lib/conversas/servidor';
-import type { Numero } from '@/lib/conversas/tipos';
+import { FUNCOES_NUMERO, funcaoDoNumero, type FuncaoNumero, type Numero } from '@/lib/conversas/tipos';
 import { useAcaoNumero, useNumeros } from '@/hooks/conversas/dados';
 
 type RespostaNumero = { numero?: Numero; qr?: string };
@@ -100,7 +100,8 @@ function NovoNumeroDialog({ aberto, aoFechar, aoCriar }: { aberto: boolean; aoFe
   const acao = useAcaoNumero();
   const [nome, setNome] = useState('');
   const [papel, setPapel] = useState<'principal' | 'backup'>('principal');
-  const criar = () => acao.mutate({ acao: 'criar', nome: nome.trim(), papel }, {
+  const [funcao, setFuncao] = useState<FuncaoNumero>('qualificacao');
+  const criar = () => acao.mutate({ acao: 'criar', nome: nome.trim(), papel, funcao }, {
     onSuccess: (r) => { if (r.numero) aoCriar(r.numero, r.qr ?? null); setNome(''); },
   });
   return (
@@ -113,7 +114,18 @@ function NovoNumeroDialog({ aberto, aoFechar, aoCriar }: { aberto: boolean; aoFe
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="nome-numero">Nome</Label>
-            <Input id="nome-numero" className="h-12" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Atendimento MeMude" maxLength={60} autoFocus />
+            <Input id="nome-numero" className="h-12" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: MeMude Qualificação" maxLength={60} autoFocus />
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">Para que serve</p>
+            <RadioGroup value={funcao} onValueChange={(v) => setFuncao(v as FuncaoNumero)} className="grid gap-2" aria-label="Para que serve o número">
+              {FUNCOES_NUMERO.map((o) => (
+                <Label key={o.valor} htmlFor={`funcao-${o.valor}`} className={cn('cursor-pointer rounded-2xl border border-border p-3', funcao === o.valor && 'border-primary bg-mm-lilas ring-1 ring-primary')}>
+                  <span className="flex items-center gap-2 font-bold"><RadioGroupItem id={`funcao-${o.valor}`} value={o.valor} />{o.rotulo}</span>
+                  <span className="mt-1 block text-xs font-normal text-muted-foreground">{o.descricao}</span>
+                </Label>
+              ))}
+            </RadioGroup>
           </div>
           <RadioGroup value={papel} onValueChange={(v) => setPapel(v as 'principal' | 'backup')} className="grid grid-cols-2 gap-2">
             {[
@@ -151,7 +163,7 @@ export function NumerosPainel() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl">Números da MeMude</h2>
-          <p className="text-sm text-muted-foreground">O cliente sempre fala com o mesmo número; quem atende muda por dentro.</p>
+          <p className="text-sm text-muted-foreground">Qualificação: a SDR atende até o corretor aceitar a visita. Pós-visita: corretor e closer seguem com o cliente por ele.</p>
         </div>
         <Button variant="acao" onClick={() => setNovo(true)}><Plus className="h-4 w-4" /> Novo número</Button>
       </div>
@@ -174,6 +186,9 @@ export function NumerosPainel() {
                       {n.papel === 'principal' && <Star className="h-3.5 w-3.5 fill-mm-rosa text-mm-rosa" aria-label="Principal" />}
                     </p>
                     <p className="text-sm text-muted-foreground">{n.telefone ? telefoneLegivel(n.telefone) : 'Telefone aparece ao conectar'}</p>
+                    <span className="mt-1 inline-flex rounded-full bg-mm-lilas px-2 py-0.5 text-[11px] font-extrabold text-primary">
+                      {FUNCOES_NUMERO.find((o) => o.valor === funcaoDoNumero(n))?.rotulo}
+                    </span>
                     <p className={cn('mt-1 text-xs font-bold', st.cor.split(' ')[0])}>
                       {n.ativo ? st.rotulo : 'Desativado'}{n.ultimo_evento_em ? ` · ${haQuanto(n.ultimo_evento_em)}` : ''}
                     </p>
@@ -186,6 +201,9 @@ export function NumerosPainel() {
                       <DropdownMenuItem onClick={() => acao.mutate({ acao: 'estado', id: n.id })}><RefreshCw className="mr-2 h-4 w-4" /> Atualizar status</DropdownMenuItem>
                       {n.papel !== 'principal' && <DropdownMenuItem onClick={() => acao.mutate({ acao: 'editar', id: n.id, papel: 'principal' })}><Star className="mr-2 h-4 w-4" /> Tornar principal</DropdownMenuItem>}
                       {n.papel === 'principal' && <DropdownMenuItem onClick={() => acao.mutate({ acao: 'editar', id: n.id, papel: 'backup' })}>Tornar reserva</DropdownMenuItem>}
+                      {FUNCOES_NUMERO.filter((o) => o.valor !== funcaoDoNumero(n)).map((o) => (
+                        <DropdownMenuItem key={o.valor} onClick={() => acao.mutate({ acao: 'editar', id: n.id, funcao: o.valor })}>Usar para: {o.rotulo}</DropdownMenuItem>
+                      ))}
                       <DropdownMenuItem onClick={() => acao.mutate({ acao: 'webhook', id: n.id })}>Reaplicar webhook</DropdownMenuItem>
                       <DropdownMenuSeparator />
                       {n.status === 'aberto' && <DropdownMenuItem className="text-mm-rosa-texto" onClick={() => setConfirmar({ n, tipo: 'desconectar' })}><Unplug className="mr-2 h-4 w-4" /> Desconectar aparelho</DropdownMenuItem>}

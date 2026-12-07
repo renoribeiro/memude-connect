@@ -36,13 +36,17 @@ interface Props {
   aoSairNota?: () => void;
   /** Modelo de apresentação: aparece o cartão "Apresente-se" enquanto quem está logado não mandou nenhuma mensagem. */
   apresentacao?: string | null;
+  /** Motivo de não poder responder (mostrado no lugar da caixa de texto). */
+  bloqueio?: string | null;
+  /** Botões extras na caixa de texto; `usar` põe um texto na caixa (ex.: kit de recepção). */
+  ferramentas?: (usar: (texto: string) => void) => ReactNode;
 }
 
 const PERTO_DO_FIM = 160;
 
 export function ChatConversa({
   conversaId, nome, foto, telefone, etapa, numeroNome, numeroStatus, podeResponder, subtitulo, acoes, aoVoltar, aoAbrirFicha, compacto, lerNoWhatsApp, topo,
-  notaInterna, aoSairNota, apresentacao,
+  notaInterna, aoSairNota, apresentacao, bloqueio, ferramentas,
 }: Props) {
   const { user } = useAuth();
   const [preencher, setPreencher] = useState<{ texto: string; n: number } | null>(null);
@@ -228,7 +232,8 @@ export function ChatConversa({
       </div>
 
       <Composer conversaId={conversaId} podeResponder={podeResponder} respondeA={respondeA} limparResposta={() => setRespondeA(null)}
-        sugestao={sugestaoResposta} compacto={compacto} notaControlada={notaInterna} aoSairNota={aoSairNota} preencher={preencher} />
+        sugestao={sugestaoResposta} compacto={compacto} notaControlada={notaInterna} aoSairNota={aoSairNota} preencher={preencher}
+        bloqueio={bloqueio} ferramentas={ferramentas?.((texto) => setPreencher({ texto, n: Date.now() }))} />
     </div>
   );
 }

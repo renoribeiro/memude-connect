@@ -126,7 +126,10 @@ function ConteudoVisita({ id }: { id: string }) {
           </Info>
           <Info icone={User} rotulo="Corretor">{corretorNome || <span className="text-muted-foreground">a definir</span>}</Info>
           <Info icone={MapPin} rotulo="Local" className="sm:col-span-2">
-            {[v.local_nome, v.meeting_address, v.meeting_neighborhood].filter(Boolean).join(' · ') || '—'}
+            {[v.local_nome,
+              // Chamado manual: não usa a Sala MeMude; o corretor faz o Meet
+              ciclo?.aviso_corretor === 'whatsapp' && v.meeting_address === ENDERECO_ONLINE ? 'Meet do corretor (ele envia o link ao cliente)' : v.meeting_address,
+              v.meeting_neighborhood].filter(Boolean).join(' · ') || '—'}
           </Info>
         </dl>
 

@@ -14,6 +14,7 @@ import { useAcaoVisita, useConfigComercial } from '@/hooks/comercial/dados';
 import { MOTIVOS_CANCELAMENTO, ROTULO_TAREFA } from '@/lib/comercial/constantes';
 import { formatarData, formatarDataHora, hojeISO, inicioVisita, relativo } from '@/lib/comercial/datas';
 import { SeletorCorretor, type CorretorEscolhido } from './SeletorCorretor';
+import { ComoFoiVisitaEquipe } from './ComoFoiVisitaEquipe';
 
 export type Visita = {
   id: string; status: string; data_visita: string; horario_visita: string; empreendimento_id: string | null;
@@ -58,8 +59,10 @@ function Cartao({ tom = 'neutro', icone: Icone, titulo, children }: {
   );
 }
 
-export function AcoesVisita({ visita, convites, tarefas, onMensagens }: {
+export function AcoesVisita({ visita, convites, tarefas, onMensagens, manual = false, corretorNome }: {
   visita: Visita; convites: Convite[]; tarefas: Tarefa[]; onMensagens: () => void;
+  /** Chamado manual (WhatsApp): o corretor não tem o app e a equipe registra como foi a visita. */
+  manual?: boolean; corretorNome?: string | null;
 }) {
   const acao = useAcaoVisita();
   const { data: cfg } = useConfigComercial();
@@ -73,6 +76,7 @@ export function AcoesVisita({ visita, convites, tarefas, onMensagens }: {
   const pendente = convites.find((c) => !c.resposta) ?? null;
   const ocupado = acao.isPending;
   const [respostaPorFora, setRespostaPorFora] = useState(false);
+  const [comoFoi, setComoFoi] = useState(false);
 
   if (visita.status === 'aguardando_corretor') {
     if (pendente) {
@@ -170,8 +174,18 @@ export function AcoesVisita({ visita, convites, tarefas, onMensagens }: {
             })}
           </ul>
         </Cartao>
-        <Cartao icone={Flag} titulo="A visita aconteceu?">
-          {podeResultado ? (
+        <Cartao icone={Flag} titulo={manual ? 'Como foi a visita?' : 'A visita aconteceu?'}>
+          {manual ? (podeResultado ? (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Chamado manual: {corretorNome?.split(' ')[0] || 'o corretor'} não tem o app. Pergunte como foi e registre aqui, com as mesmas opções do app.
+              </p>
+              <Button className="w-full" disabled={ocupado} onClick={() => setComoFoi(true)}><Flag /> Registrar como foi a visita</Button>
+              <ComoFoiVisitaEquipe visitaId={visita.id} corretor={corretorNome} aberto={comoFoi} onOpenChange={setComoFoi} />
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">Disponível a partir de {formatarDataHora(new Date(inicio.getTime() - 30 * 60000).toISOString())}.</p>
+          )) : podeResultado ? (
             <div className="grid grid-cols-2 gap-2">
               <Button disabled={ocupado} onClick={() => executar('visita_registrar_resultado', { p_resultado: 'realizada' }, 'Visita realizada · mensagens liberadas', true)}>
                 <CheckCircle2 /> Realizada
@@ -189,7 +203,7 @@ export function AcoesVisita({ visita, convites, tarefas, onMensagens }: {
     );
   }
 
-  if (visita.status === 'realizada') return <RetornoPosVisita visita={visita} tarefas={tarefas} />;
+  if (visita.status === 'realizada') return <RetornoPosVisita visita={visita} tarefas={tarefas} manual={manual} corretorNome={corretorNome} />;
 
   if (visita.status === 'no_show') {
     const pode = !visita.escalada_em && (
@@ -229,8 +243,9 @@ function EscolherEConvidar({ visita, onFeito }: { visita: Visita; onFeito?: () =
   );
 }
 
-function RetornoPosVisita({ visita, tarefas }: { visita: Visita; tarefas: Tarefa[] }) {
+function RetornoPosVisita({ visita, tarefas, manual, corretorNome }: { visita: Visita; tarefas: Tarefa[]; manual?: boolean; corretorNome?: string | null }) {
   const acao = useAcaoVisita();
+  const [comoFoi, setComoFoi] = useState(false);
   // O que o corretor contou no app é a versão que vale; a equipe só escreve o retorno se ele não usou o app
   const contouNoApp = !!visita.resultado_cliente;
   const [feedback, setFeedback] = useState(visita.feedback_corretor ?? '');
@@ -258,7 +273,7 @@ function RetornoPosVisita({ visita, tarefas }: { visita: Visita; tarefas: Tarefa
     <Cartao tom={pendRetorno || pendProximo ? 'alerta' : 'sucesso'} icone={CheckCircle2} titulo="Retorno pós-visita">
       {contouNoApp ? (
         <div className="rounded-lg border border-primary/25 bg-primary/[0.04] px-3 py-2.5 text-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Retorno do corretor (pelo app)</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{manual ? 'Retorno do corretor (registrado pela equipe)' : 'Retorno do corretor (pelo app)'}</p>
           <p className="mt-0.5 font-semibold">{RESULTADO_CORRETOR[visita.resultado_cliente!]?.rotulo ?? 'Visita realizada'}</p>
           {visita.feedback_corretor && <p className="mt-1 whitespace-pre-wrap">{visita.feedback_corretor}</p>}
           <p className="mt-1 text-xs text-muted-foreground">{RESULTADO_CORRETOR[visita.resultado_cliente!]?.texto}</p>
@@ -268,7 +283,15 @@ function RetornoPosVisita({ visita, tarefas }: { visita: Visita; tarefas: Tarefa
           <div className="flex flex-wrap gap-2 text-xs">
             <Pendencia ok={!pendRetorno} rotulo="Retorno do corretor" prazo={pendRetorno?.vence_em} />
           </div>
-          <p className="text-xs text-muted-foreground">O corretor ainda não contou pelo app (o app dele pede o retorno). Se ele contou por WhatsApp ou ligação, anote abaixo.</p>
+          {manual ? (
+            <>
+              <p className="text-xs text-muted-foreground">Chamado manual: pergunte ao corretor como foi e registre com as mesmas opções do app.</p>
+              <Button variant="outline" className="w-full" onClick={() => setComoFoi(true)}><Flag /> Registrar como foi a visita</Button>
+              <ComoFoiVisitaEquipe visitaId={visita.id} corretor={corretorNome} jaRealizada aberto={comoFoi} onOpenChange={setComoFoi} />
+            </>
+          ) : (
+            <p className="text-xs text-muted-foreground">O corretor ainda não contou pelo app (o app dele pede o retorno). Se ele contou por WhatsApp ou ligação, anote abaixo.</p>
+          )}
           <div className="grid gap-1.5"><Label htmlFor="rv-fb">Retorno do corretor</Label>
             <Textarea id="rv-fb" rows={3} maxLength={4000} value={feedback} onChange={(e) => setFeedback(e.target.value)} placeholder="Como foi a visita: interesse, objeções, condições" /></div>
         </>

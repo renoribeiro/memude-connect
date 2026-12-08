@@ -15,6 +15,7 @@ import { VisitaPainel } from '@/components/comercial/VisitaPainel';
 import { useAbrirVisita } from '@/hooks/comercial/useAbrirVisita';
 import { EstadoVazio, StatusVisitaBadge } from '@/components/comercial/ui';
 import { CancelarDialog } from '@/components/comercial/AcoesVisita';
+import { ComoFoiVisitaEquipe } from '@/components/comercial/ComoFoiVisitaEquipe';
 import { nomeCorretor } from '@/lib/comercial/nomes';
 import { AlertasHoje, NotificacoesHoje } from '@/components/comercial/NotificacoesHoje';
 import { useNotificacoes } from '@/hooks/useNotificacoes';
@@ -176,6 +177,7 @@ function ItemTarefa({ t, onAbrir, dono }: { t: Tarefa; onAbrir: (id: string) => 
   const etapa = t.tipo.startsWith('confirmacao_') ? t.tipo.replace('confirmacao_', '') : null;
   const navegar = useNavigate();
   const [desmarcou, setDesmarcou] = useState(false);
+  const [comoFoi, setComoFoi] = useState(false);
   // Chamado pelo app: o aceite entra sozinho; só pelo WhatsApp a SDR registra a resposta
   const ciclo = (v as { visit_cycles?: { aviso_corretor?: string } | { aviso_corretor?: string }[] | null } | undefined)?.visit_cycles;
   const peloApp = (Array.isArray(ciclo) ? ciclo[0]?.aviso_corretor : ciclo?.aviso_corretor) !== 'whatsapp';
@@ -225,7 +227,13 @@ function ItemTarefa({ t, onAbrir, dono }: { t: Tarefa; onAbrir: (id: string) => 
           <CancelarDialog aberto={desmarcou} onOpenChange={setDesmarcou} visitaId={v.id}
             titulo="Cliente desmarcou a visita" motivoInicial="Cliente desmarcou" onReagendar={() => onAbrir(v.id)} />
         )}
-        {t.tipo === 'registrar_resultado' && (
+        {t.tipo === 'registrar_resultado' && v && !peloApp && (
+          <>
+            <Button size="sm" disabled={acao.isPending} onClick={() => setComoFoi(true)}>Como foi a visita</Button>
+            {comoFoi && <ComoFoiVisitaEquipe visitaId={v.id} corretor={nomeCorretor(v.corretores)} jaRealizada={v.status === 'realizada'} aberto={comoFoi} onOpenChange={setComoFoi} />}
+          </>
+        )}
+        {t.tipo === 'registrar_resultado' && peloApp && (
           <>
             <Button size="sm" disabled={acao.isPending} onClick={() => executar('visita_registrar_resultado', { p_resultado: 'realizada' }, 'Visita realizada')}>Realizada</Button>
             <Button size="sm" variant="outline" disabled={acao.isPending} onClick={() => executar('visita_registrar_resultado', { p_resultado: 'no_show' }, 'No-show registrado')}>No-show</Button>

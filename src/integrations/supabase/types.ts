@@ -8772,6 +8772,10 @@ export type Database = {
         }
         Returns: Json
       }
+      visita_registrar_como_foi: {
+        Args: { p_observacao: string; p_resultado: string; p_visita: string }
+        Returns: Json
+      }
       visita_registrar_resultado: {
         Args: {
           p_observacao?: string

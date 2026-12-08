@@ -49,7 +49,7 @@ export function ComoFoiVisitaEquipe({ visitaId, corretor, jaRealizada, aberto, o
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Como foi a visita?</DialogTitle>
-          <DialogDescription>Chamado manual: pergunte a {quem} e registre aqui o que ele contou.</DialogDescription>
+          <DialogDescription>Chamado manual: pergunte a {quem} como foi e registre aqui.</DialogDescription>
         </DialogHeader>
         <div role="radiogroup" aria-label="Como foi a visita" className="grid gap-2 sm:grid-cols-2">
           {opcoes.map((o) => {

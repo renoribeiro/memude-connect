@@ -155,8 +155,9 @@ function ConteudoVisita({ id }: { id: string }) {
         </TabsList>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-8 pt-4">
           <TabsContent value="andamento" className="mt-0 space-y-4">
-            {v.online && <SalaOnlineVisita visitaId={v.id} />}
-            <AcoesVisita visita={v as never} convites={convites as never} tarefas={tarefas as never} onMensagens={() => setAba('mensagens')} />
+            {v.online && <SalaOnlineVisita visitaId={v.id} manual={ciclo?.aviso_corretor === 'whatsapp'} />}
+            <AcoesVisita visita={v as never} convites={convites as never} tarefas={tarefas as never} onMensagens={() => setAba('mensagens')}
+              manual={ciclo?.aviso_corretor === 'whatsapp'} corretorNome={corretorNome} />
             <PerfilCliente leadId={v.lead_id} aoAbrirVisita={abrir} visitaAtual={v.id} />
             <section className="rounded-xl border bg-card p-4">
               <h3 className="text-sm font-semibold">Tarefas e prazos</h3>

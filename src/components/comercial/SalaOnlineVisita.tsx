@@ -26,8 +26,27 @@ const RESULTADO: Record<string, string> = {
   ninguem_entrou: 'Ninguém entrou na sala.',
 };
 
+/**
+ * Visita online. Chamado pelo app: Sala MeMude (links, presença, resumo). Chamado manual: o corretor não tem o app
+ * e faz a reunião pelo Meet dele; a sala MeMude não é usada (nem alerta de ausência nem encerramento automático).
+ */
+export function SalaOnlineVisita({ visitaId, manual = false }: { visitaId: string; manual?: boolean }) {
+  if (manual) {
+    return (
+      <section className="rounded-xl border border-primary/30 bg-primary/5 p-4" aria-labelledby="sala-online-titulo">
+        <h3 id="sala-online-titulo" className="flex items-center gap-2 text-sm font-semibold"><Video className="h-4 w-4 text-primary" aria-hidden /> Reunião online pelo Meet do corretor</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Chamado manual: o corretor cria o link da reunião (Meet) e manda para o cliente pelo WhatsApp dele.
+          Confirme com o corretor que o link foi enviado e, depois do horário, registre como foi a visita.
+        </p>
+      </section>
+    );
+  }
+  return <SalaMeMude visitaId={visitaId} />;
+}
+
 /** Sala MeMude da visita online: links pessoais, presença, e (com aceite do cliente) resumo da IA, transcrição e áudio. */
-export function SalaOnlineVisita({ visitaId }: { visitaId: string }) {
+function SalaMeMude({ visitaId }: { visitaId: string }) {
   const [abrindoAudio, setAbrindoAudio] = useState(false);
   const { data, isLoading, isError } = useQuery({
     queryKey: ['visita-sala', visitaId],

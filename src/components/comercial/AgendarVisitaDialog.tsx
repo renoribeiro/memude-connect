@@ -81,7 +81,7 @@ export function AgendarVisitaDialog({ aberto, onOpenChange, lead, onAgendada }: 
     if (!valido) return;
     const r = await agendar.mutateAsync({
       rpc: 'visita_agendar',
-      sucesso: aviso === 'whatsapp' ? 'Visita criada · mande a mensagem ao corretor e registre a resposta'
+      sucesso: aviso === 'whatsapp' ? 'Visita criada · o chamado (SIM/NÃO) foi para o WhatsApp do corretor'
         : 'Visita criada · chamado enviado no app do corretor',
       args: {
         p_dados: {
@@ -140,9 +140,18 @@ export function AgendarVisitaDialog({ aberto, onOpenChange, lead, onAgendada }: 
               </div>
 
               <div className="grid gap-1.5">
-                <Label htmlFor="av-local">Local (decorado, stand ou online) *</Label>
+                <Label htmlFor="av-local">Tipo de local (decorado, stand ou online) *</Label>
                 <Input id="av-local" value={local} onChange={(e) => setLocal(e.target.value)} maxLength={120}
                   placeholder="Ex.: Decorado da torre B" aria-invalid={tentou && !!erros.local} />
+                {!online && /\d/.test(local) && (
+                  <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                    <span className="flex-1">Isto parece um endereço. O endereço do encontro vai no campo <strong>Endereço do encontro</strong>, logo abaixo.</span>
+                    <button type="button" className="rounded-md border border-amber-400 bg-card px-2 py-1 font-medium hover:bg-amber-100"
+                      onClick={() => { setEndereco(local.trim()); setSugeridos((s) => ({ ...s, endereco: false })); setLocal(''); }}>
+                      Mover para o endereço
+                    </button>
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-1.5">
                   {TIPOS_LOCAL.map((t) => (
                     <button key={t} type="button" onClick={() => setLocal(t)}
@@ -163,17 +172,22 @@ export function AgendarVisitaDialog({ aberto, onOpenChange, lead, onAgendada }: 
               {online ? (
                 <p className="flex gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
                   <Video className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-                  <span>Visita por videochamada na <strong>Sala MeMude</strong>. O cliente e o corretor recebem cada um o seu link; o cliente entra pelo celular, sem instalar nada. A sala abre 15 minutos antes do horário.</span>
+                  <span>{aviso === 'whatsapp'
+                    ? <>Chamado manual: a videochamada é pelo <strong>Meet do corretor</strong>. Ele cria o link e envia ao cliente pelo WhatsApp dele.</>
+                    : <>Visita por videochamada na <strong>Sala MeMude</strong>. O cliente e o corretor recebem cada um o seu link; o cliente entra pelo celular, sem instalar nada. A sala abre 15 minutos antes do horário.</>}</span>
                 </p>
               ) : (<>
               <div className="grid gap-1.5">
-                <div className="flex items-center justify-between"><Label htmlFor="av-end">Endereço *</Label><Sugestao ativo={sugeridos.endereco} /></div>
+                <div className="flex items-center justify-between"><Label htmlFor="av-end">Endereço do encontro *</Label><Sugestao ativo={sugeridos.endereco} /></div>
                 <Input id="av-end" value={endereco} maxLength={300} aria-invalid={tentou && !!erros.endereco}
                   onChange={(e) => { setEndereco(e.target.value); setSugeridos((s) => ({ ...s, endereco: false })); }} />
+                <p className="text-xs text-muted-foreground">
+                  Onde o cliente encontra o corretor. Vem com o endereço do empreendimento: se o decorado ou o stand fica em outro lugar, troque aqui. É este endereço que vai para o cliente e para o corretor.
+                </p>
                 {erro('endereco')}
               </div>
               <div className="grid gap-1.5">
-                <div className="flex items-center justify-between"><Label htmlFor="av-bairro">Bairro *</Label><Sugestao ativo={sugeridos.bairro} /></div>
+                <div className="flex items-center justify-between"><Label htmlFor="av-bairro">Bairro do encontro *</Label><Sugestao ativo={sugeridos.bairro} /></div>
                 <Input id="av-bairro" value={bairro} maxLength={120} aria-invalid={tentou && !!erros.bairro}
                   onChange={(e) => { setBairro(e.target.value); setSugeridos((s) => ({ ...s, bairro: false })); }} />
                 {erro('bairro')}

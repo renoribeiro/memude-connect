@@ -317,6 +317,11 @@ export const useArquivar = () => useAcao(
   (a: { id: string; arquivar: boolean }) => rpc('conversa_arquivar', { p_conversa: a.id, p_arquivar: a.arquivar }),
   (a) => (a.arquivar ? 'Conversa arquivada' : 'Conversa de volta à caixa de entrada'),
 );
+/** Equipe: renomeia o cliente (ficha do lead e nome da conversa). */
+export const useRenomear = () => useAcao(
+  (a: { id: string; nome: string }) => rpc('conversa_renomear', { p_conversa: a.id, p_nome: a.nome }),
+  'Nome atualizado',
+);
 export const useMoverEtapa = () => useAcao((a: { id: string; etapa: string }) => rpc('conversa_mover_etapa', { p_conversa: a.id, p_etapa: a.etapa }));
 
 /** Funil único do cliente: status do lead (planilha) antes da visita; etapa do CRM Kanban a partir da visita agendada. */

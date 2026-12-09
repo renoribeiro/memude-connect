@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlarmClock, Archive, ArchiveRestore, ArrowRightLeft, Building2, CalendarDays, CalendarPlus, Check, ClipboardList, Copy, ExternalLink, Hand, History,
-  Loader2, MoreHorizontal, MoveRight, Sparkles, UserRoundPlus, X,
+  Loader2, MoreHorizontal, MoveRight, Pencil, Sparkles, UserRoundPlus, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
@@ -19,7 +20,7 @@ import { haQuanto, telefoneLegivel } from '@/lib/conversas/formato';
 import { ETAPAS, MOVER_A_MAO_CORRETOR, PAPEL_CORRETOR, PAPEL_DONO, rotuloEtapaCorretor, TIPO_ALERTA, type Sugestao } from '@/lib/conversas/tipos';
 import {
   useAlertas, useArquivar, useAssumir, useConversa, useDecidirSugestao, useFunilConversa, useHistoricoDono, useMoverEtapa, useMoverFunil,
-  useResolverAlerta, useSugestoes,
+  useRenomear, useResolverAlerta, useSugestoes,
 } from '@/hooks/conversas/dados';
 import { useAuth } from '@/hooks/useAuth';
 import { AvatarContato, EtapaBadge, RotuloIA, Temperatura } from './pecas';
@@ -126,6 +127,8 @@ export function PainelCliente({ conversaId, equipe, aoGerenciarEtiquetas }: {
   const pedir = usePedirEquipe();
   const [pedindoVisita, setPedindoVisita] = useState(false);
   const [pedidoVisita, setPedidoVisita] = useState('');
+  const renomear = useRenomear();
+  const [nomeNovo, setNomeNovo] = useState<string | null>(null);
 
   if (isLoading || !conv) {
     return <div className="space-y-3 p-4"><Skeleton className="mx-auto h-20 w-20 rounded-full" /><Skeleton className="h-5 w-2/3 mx-auto" /><Skeleton className="h-24 w-full" /></div>;
@@ -143,7 +146,35 @@ export function PainelCliente({ conversaId, equipe, aoGerenciarEtiquetas }: {
     <div className="space-y-5 p-4">
       <div className="text-center">
         <AvatarContato nome={nome} chave={conversaId} foto={conv?.foto_url} tamanho="xl" className="mx-auto" />
-        <h2 className="mt-2 text-xl leading-tight">{nome}</h2>
+        {nomeNovo !== null ? (
+          <form className="mx-auto mt-2 flex max-w-xs items-center gap-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const limpo = nomeNovo.trim();
+              if (limpo.length < 2 || renomear.isPending) return;
+              if (limpo === nome) { setNomeNovo(null); return; }
+              renomear.mutate({ id: conversaId, nome: limpo }, { onSuccess: () => setNomeNovo(null) });
+            }}>
+            <Input autoFocus value={nomeNovo} maxLength={120} aria-label="Nome do cliente" className="h-9 text-center"
+              onChange={(e) => setNomeNovo(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setNomeNovo(null)} />
+            <Button type="submit" size="icon" className="h-9 w-9 shrink-0" disabled={nomeNovo.trim().length < 2 || renomear.isPending} aria-label="Salvar nome">
+              {renomear.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+            </Button>
+            <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0" onClick={() => setNomeNovo(null)} aria-label="Cancelar">
+              <X className="h-4 w-4" />
+            </Button>
+          </form>
+        ) : (
+          <h2 className="mt-2 flex items-center justify-center gap-1 text-xl leading-tight">
+            {nome}
+            {equipe && !(conv as { anotacoes?: boolean }).anotacoes && (
+              <button type="button" onClick={() => setNomeNovo(lead?.nome || conv.nome_contato || '')} title="Renomear cliente"
+                className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-primary" aria-label="Renomear cliente">
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </h2>
+        )}
         {/* Telefone só para a equipe: o corretor atende pelo WhatsApp da MeMude */}
         {equipe && (
           <button type="button" onClick={copiar} className="mt-0.5 inline-flex items-center gap-1 rounded-md px-1 text-sm text-muted-foreground hover:text-primary">

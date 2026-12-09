@@ -245,7 +245,9 @@ const horaCurta = (h: string) => (h.endsWith(':00') ? `${Number(h.slice(0, 2))}h
 
 /** Mensagem diária do grupo: leads que chegaram no dia (com o status atual) e visitas agendadas no dia. */
 export function resumoDiarioWhatsapp(r: ResumoDia): string {
-  const status = Object.entries(contar(r.leads, (l) => rotuloStatus(l.status))).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const ordenar = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const status = ordenar(contar(r.leads, (l) => rotuloStatus(l.status)));
+  const fontes = ordenar(contar(r.leads, (l) => l.fonte || 'Sem fonte'));
   const visitas = r.visitas.map((v, i) => {
     const partes = [
       v.cliente.trim() || 'Cliente',
@@ -262,7 +264,9 @@ export function resumoDiarioWhatsapp(r: ResumoDia): string {
     `📊 *Resumo do dia · ${diaCurto(r.dia)}*`,
     '',
     `📥 *Leads que chegaram: ${r.leads.length}*`,
-    ...(status.length ? status.map(([k, n]) => `• ${k}: ${n}`) : ['• Nenhum lead novo']),
+    ...(r.leads.length
+      ? ['_Por status:_', ...status.map(([k, n]) => `• ${k}: ${n}`), '_Por fonte:_', ...fontes.map(([k, n]) => `• ${k}: ${n}`)]
+      : ['• Nenhum lead novo']),
     '',
     `📅 *Visitas agendadas no dia: ${r.visitas.length}*`,
     ...(visitas.length ? visitas : ['• Nenhuma visita agendada']),

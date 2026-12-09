@@ -82,8 +82,8 @@ export default function HojePage() {
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0 space-y-4">
             {/* Central de notificações: visita realizada (com o retorno do corretor), aceites, pedidos de ajuda e atrasos */}
-            <NotificacoesHoje />
             <AlertasHoje />
+            <NotificacoesHoje />
             {isLoading && [0, 1, 2].map((i) => <Skeleton key={i} className="h-32 w-full rounded-xl" />)}
             {!isLoading && !minhas.length && !daEquipeAtrasadas.length && !novas && !alertas.length && (
               <EstadoVazio icone={CheckCircle2} titulo="Tudo em dia" descricao="Nenhuma tarefa, notificação nova ou alerta. O que precisar da sua atenção aparece aqui automaticamente." />

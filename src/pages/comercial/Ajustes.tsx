@@ -212,6 +212,10 @@ const MENSAGENS_AUTO: { chave: string; quando: string }[] = [
   { chave: 'm30_cliente', quando: '30 minutos antes · lembrete' },
   { chave: 'realizada_cliente', quando: 'Depois da visita · agradecimento' },
   { chave: 'noshow_cliente', quando: 'Cliente faltou · remarcar' },
+  // Chamado manual (WhatsApp): vão para o corretor
+  { chave: 'msg2a', quando: 'Chamado manual · corretor recebe o SIM/NÃO' },
+  { chave: 'msg2b', quando: 'Chamado manual · corretor disse SIM: confirmação e manual' },
+  { chave: 'msg2c', quando: 'Chamado manual · corretor disse SIM: contato e perfil do cliente' },
 ];
 
 function MensagensAutomaticas({ f, setF }: { f: Record<string, unknown>; setF: (v: Record<string, unknown>) => void }) {
@@ -231,7 +235,7 @@ function MensagensAutomaticas({ f, setF }: { f: Record<string, unknown>; setF: (
 
   return (
     <section className="rounded-xl border bg-card p-5 shadow-sm lg:col-span-2">
-      <h2 className="text-sm font-semibold">Mensagens automáticas ao cliente</h2>
+      <h2 className="text-sm font-semibold">Mensagens automáticas</h2>
       <p className="mb-4 text-xs text-muted-foreground">
         Saem pelo número das Conversas, em nome de quem agendou, das 8h às 20h. O texto é o modelo de Mensagens com os dados da visita.
       </p>

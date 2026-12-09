@@ -29,6 +29,13 @@ describe('renderização das mensagens', () => {
     expect(texto).toContain('📍 *Local:* Decorado – Av. Washington Soares, 100 – Edson Queiroz');
   });
 
+  it('contato do cliente para o corretor (MSG 2C)', () => {
+    const texto = renderizar('📱 WhatsApp: [TELEFONE DO CLIENTE]\n💬 Conversar: [WHATSAPP DO CLIENTE]',
+      { ...dados, telefoneCliente: '(85) 98888-7777', telefoneClienteExibicao: '(85) 98888-7777' });
+    expect(texto).toBe('📱 WhatsApp: (85) 98888-7777\n💬 Conversar: https://wa.me/5585988887777');
+    expect(renderizar('[WHATSAPP DO CLIENTE]', dados)).toBe('—');
+  });
+
   it('campo opcional vazio vira "—"', () => {
     expect(renderizar(msg2a, dados)).toContain('🏠 Perfil: —');
     expect(renderizar('[LINK DO EMPREENDIMENTO]', { ...dados, wpPostId: null })).toBe('—');

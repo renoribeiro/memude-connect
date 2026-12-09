@@ -82,7 +82,7 @@ function ConteudoVisita({ id }: { id: string }) {
   const dadosMsg = {
     data: v.data_visita, hora: v.horario_visita, localNome: v.local_nome, endereco: v.meeting_address, bairro: v.meeting_neighborhood,
     empreendimento: emp?.nome, wpPostId: emp?.wp_post_id, siteUrl: cfg?.site_url, cliente: lead?.nome, perfil: v.customer_profile,
-    corretor: corretorNome, origem: lead?.fonte,
+    corretor: corretorNome, origem: lead?.fonte, telefoneCliente: lead?.telefone, telefoneClienteExibicao: lead?.telefone_exibicao,
   };
   const link = linkEmpreendimento(emp?.wp_post_id, cfg?.site_url);
 

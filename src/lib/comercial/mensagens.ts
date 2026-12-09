@@ -1,5 +1,5 @@
 import { formatarData, formatarHora } from './datas';
-import { linkWhatsApp } from './telefone';
+import { linkWhatsApp, telefoneCanonico } from './telefone';
 
 export type Destino = 'cliente' | 'corretor' | 'grupo';
 export type Momento = 'criacao' | 'aceite' | 'd2' | 'd1' | 'd0' | 'realizada' | 'no_show' | 'reagendada';
@@ -28,6 +28,9 @@ export interface DadosMensagem {
   perfil?: string | null;
   corretor?: string | null;
   origem?: string | null;
+  /** Telefone do cliente (MSG 2C, contato para o corretor do chamado manual). */
+  telefoneCliente?: string | null;
+  telefoneClienteExibicao?: string | null;
 }
 
 export const MOMENTOS: { chave: Momento; titulo: string; quem: string }[] = [
@@ -69,6 +72,8 @@ export function variaveis(d: DadosMensagem): Record<string, string> {
     '[PERFIL DO CLIENTE]': vazio(d.perfil),
     '[NOME DO CORRETOR]': vazio(d.corretor),
     '[ORIGEM DO LEAD]': vazio(d.origem),
+    '[TELEFONE DO CLIENTE]': vazio(d.telefoneClienteExibicao || d.telefoneCliente),
+    '[WHATSAPP DO CLIENTE]': vazio(telefoneCanonico(d.telefoneCliente) ? `https://wa.me/${telefoneCanonico(d.telefoneCliente)}` : null),
   };
 }
 

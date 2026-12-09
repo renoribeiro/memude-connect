@@ -1,16 +1,19 @@
 // Relatórios automáticos (substitui os fluxos "Daily Report" e "Report Semanal" do n8n).
-// Ações: enviar (cron/admin, idempotente por dia e canal) · previa · teste · diagnostico.
+// Ações: enviar (cron/admin, idempotente por dia e canal) · previa · teste · diagnostico · enviar_dia (WhatsApp de um dia passado).
+// O WhatsApp do diário é o "Resumo do dia" do próprio Connect (leads do dia + visitas agendadas no dia),
+// enviado pelo chip do MeMude Conversas escolhido em conv_numero_id (ou, sem ele, pela instância antiga da Evolution).
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { autorizar, ErroHttp, json, lerJson, preflight, responderErro } from '../_shared/fase1-http.ts';
-import { dadosDaPlanilha, dadosDoCore, diaISO } from './dados.ts';
-import { boletimDiario, relatorioSemanal } from './modelos.ts';
+import { evolution } from '../_shared/conversas.ts';
+import { dadosDaPlanilha, dadosDoCore, diaISO, resumoDoDia } from './dados.ts';
+import { boletimDiario, relatorioSemanal, resumoDiarioWhatsapp } from './modelos.ts';
 
-type Acao = 'enviar' | 'previa' | 'teste' | 'diagnostico';
-interface Corpo { relatorio?: string; acao?: Acao; canal?: 'email' | 'whatsapp' }
+type Acao = 'enviar' | 'previa' | 'teste' | 'diagnostico' | 'enviar_dia';
+interface Corpo { relatorio?: string; acao?: Acao; canal?: 'email' | 'whatsapp'; dia?: string }
 interface Config {
   id: 'diario' | 'semanal'; ativo: boolean; dias_semana: number[]; destinatarios: string[];
   enviar_email: boolean; enviar_whatsapp: boolean; whatsapp_destino: string | null; evolution_instance_id: string | null;
-  meta_visitas_dia: number; fonte_dados: 'planilha' | 'core'; remetente: string;
+  conv_numero_id: string | null; meta_visitas_dia: number; fonte_dados: 'planilha' | 'core'; remetente: string;
 }
 type Relatorio = ReturnType<typeof boletimDiario> | ReturnType<typeof relatorioSemanal>;
 
@@ -32,6 +35,8 @@ async function montar(db: SupabaseClient, cfg: Config): Promise<Relatorio & { fo
     dados = await dadosDaPlanilha(data.spreadsheet_id);
   }
   const r = cfg.id === 'diario' ? boletimDiario(dados.leads, dados.visitas, cfg.meta_visitas_dia) : relatorioSemanal(dados.leads, dados.visitas);
+  // WhatsApp do diário: resumo objetivo do dia, sempre do Connect (o e-mail continua com o boletim completo)
+  if (cfg.id === 'diario') r.whatsapp = resumoDiarioWhatsapp(await resumoDoDia(db, diaISO(0)));
   return { ...r, fonte: cfg.fonte_dados };
 }
 
@@ -63,15 +68,50 @@ async function instancia(db: SupabaseClient, id: string | null) {
   return data as { api_url: string; api_token: string; instance_name: string };
 }
 
+interface Remetente { url: string; chave: string; instancia: string; rotulo: string }
+
+/** De onde sai o WhatsApp: o chip do MeMude Conversas configurado (conv_numero_id) ou a instância antiga da Evolution. */
+async function remetente(db: SupabaseClient, cfg: Config): Promise<Remetente> {
+  if (cfg.conv_numero_id) {
+    const { data: n, error } = await db.from('conv_numeros').select('nome, instancia, telefone, ativo, status')
+      .eq('id', cfg.conv_numero_id).maybeSingle();
+    if (error || !n) throw new Error('Chip do WhatsApp não encontrado');
+    if (!n.ativo) throw new Error(`O chip ${n.nome} está desativado`);
+    if (n.status !== 'aberto') throw new Error(`O chip ${n.nome} está desconectado`);
+    const e = await evolution(db);
+    const tel = String(n.telefone ?? '').replace(/\D/g, '').replace(/^55/, '');
+    const legivel = tel.length >= 10 ? `${tel.slice(0, 2)} ${tel.slice(2, -4)}-${tel.slice(-4)}` : '';
+    return { url: e.url, chave: e.chave, instancia: n.instancia, rotulo: legivel ? `${n.nome} · ${legivel}` : n.nome };
+  }
+  const ev = await instancia(db, cfg.evolution_instance_id);
+  return { url: ev.api_url.replace(/\/$/, ''), chave: ev.api_token, instancia: ev.instance_name, rotulo: ev.instance_name };
+}
+
+/** Erro da Evolution legível (o corpo traz objetos, que viravam "[object Object]"). */
+function erroEvolution(status: number, texto: string): string {
+  try {
+    const c = JSON.parse(texto) as { response?: { message?: unknown } };
+    const m = c?.response?.message;
+    const lista = (Array.isArray(m) ? m : [m]).map((x) => {
+      if (x && typeof x === 'object' && 'exists' in (x as Record<string, unknown>) && !(x as { exists?: boolean }).exists) {
+        return 'o destino não existe para este chip (ele precisa participar do grupo)';
+      }
+      return typeof x === 'string' ? x : JSON.stringify(x);
+    });
+    if (lista.length) return `WhatsApp ${status}: ${lista.join('; ')}`.slice(0, 300);
+  } catch { /* corpo não é JSON */ }
+  return `WhatsApp ${status}: ${texto.slice(0, 200)}`;
+}
+
 async function enviarWhatsapp(db: SupabaseClient, cfg: Config, texto: string) {
   if (!cfg.whatsapp_destino) throw new Error('Destino do WhatsApp não configurado');
-  const ev = await instancia(db, cfg.evolution_instance_id);
-  const r = await fetch(`${ev.api_url.replace(/\/$/, '')}/message/sendText/${encodeURIComponent(ev.instance_name)}`, {
+  const ev = await remetente(db, cfg);
+  const r = await fetch(`${ev.url}/message/sendText/${encodeURIComponent(ev.instancia)}`, {
     method: 'POST', signal: AbortSignal.timeout(20000),
-    headers: { 'Content-Type': 'application/json', apikey: ev.api_token },
+    headers: { 'Content-Type': 'application/json', apikey: ev.chave },
     body: JSON.stringify({ number: cfg.whatsapp_destino, text: texto }),
   });
-  if (!r.ok) throw new Error(`Evolution ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  if (!r.ok) throw new Error(erroEvolution(r.status, await r.text()));
 }
 
 /** Reserva o envio (índice único) antes de disparar: evita duplicidade se o cron e o botão rodarem juntos. */
@@ -121,16 +161,17 @@ async function diagnostico(db: SupabaseClient) {
       ? (corpo?.data ?? []).map((d: { name: string; status: string }) => ({ dominio: d.name, status: d.status }))
       : { erro: corpo?.message ?? `HTTP ${r.status}`, observacao: 'Chave com permissão só de envio não lista domínios' };
   }
-  const { data: cfgs } = await db.from('relatorios_automaticos').select('id, remetente, evolution_instance_id');
+  const { data: cfgs } = await db.from('relatorios_automaticos').select('*');
   out.remetentes = (cfgs ?? []).map((c) => ({ relatorio: c.id, remetente: c.remetente }));
-  const evId = (cfgs ?? []).find((c) => c.evolution_instance_id)?.evolution_instance_id ?? null;
+  const cfgWhats = ((cfgs ?? []).find((c) => c.id === 'diario') ?? (cfgs ?? [])[0]) as Config | undefined;
   try {
-    const ev = await instancia(db, evId);
-    const r = await fetch(`${ev.api_url.replace(/\/$/, '')}/instance/connectionState/${encodeURIComponent(ev.instance_name)}`, {
-      headers: { apikey: ev.api_token }, signal: AbortSignal.timeout(10000),
+    if (!cfgWhats) throw new Error('Relatório diário não configurado');
+    const ev = await remetente(db, cfgWhats);
+    const r = await fetch(`${ev.url}/instance/connectionState/${encodeURIComponent(ev.instancia)}`, {
+      headers: { apikey: ev.chave }, signal: AbortSignal.timeout(10000),
     });
     const corpo = await r.json().catch(() => ({}));
-    out.whatsapp = { instancia: ev.instance_name, estado: corpo?.instance?.state ?? corpo?.state ?? `HTTP ${r.status}` };
+    out.whatsapp = { instancia: ev.rotulo, estado: corpo?.instance?.state ?? corpo?.state ?? `HTTP ${r.status}` };
   } catch (e) {
     out.whatsapp = { estado: 'indisponivel', erro: curto(e) };
   }
@@ -144,8 +185,8 @@ Deno.serve(async (req) => {
     if (req.method !== 'POST') throw new ErroHttp(405, 'Método não permitido');
     const corpo = await lerJson<Corpo>(req);
     const acao: Acao = corpo.acao ?? 'previa';
-    if (!['enviar', 'previa', 'teste', 'diagnostico'].includes(acao)) throw new ErroHttp(400, 'Ação inválida');
-    const acesso = await autorizar(req, acao === 'enviar' ? 'admin-ou-interno' : 'admin');
+    if (!['enviar', 'previa', 'teste', 'diagnostico', 'enviar_dia'].includes(acao)) throw new ErroHttp(400, 'Ação inválida');
+    const acesso = await autorizar(req, acao === 'enviar' || acao === 'enviar_dia' ? 'admin-ou-interno' : 'admin');
     const db = acesso.servico;
 
     if (acao === 'diagnostico') return json(req, await diagnostico(db));
@@ -158,6 +199,24 @@ Deno.serve(async (req) => {
     if (acao === 'previa') {
       const rel = await montar(db, config);
       return json(req, { assunto: rel.assunto, html: rel.html, whatsapp: rel.whatsapp, resumo: rel.resumo, referencia: rel.referencia, fonte: rel.fonte });
+    }
+
+    // Resumo do grupo de um dia que já passou (ex.: dias em que o envio falhou). Uma vez por dia; não repete.
+    if (acao === 'enviar_dia') {
+      if (config.id !== 'diario') throw new ErroHttp(400, 'Só o relatório diário tem resumo por dia');
+      const dia = String(corpo.dia ?? '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || dia > diaISO(0) || dia < diaISO(-31)) throw new ErroHttp(400, 'Dia inválido (até 31 dias atrás)');
+      const texto = resumoDiarioWhatsapp(await resumoDoDia(db, dia));
+      const destinos = [config.whatsapp_destino ?? ''];
+      const id = await reservar(db, config, dia, 'whatsapp', destinos, `Resumo do dia ${dia}`, acesso.userId);
+      if (id === null) return json(req, { dia, whatsapp: 'já enviado' });
+      try {
+        await enviarWhatsapp(db, config, texto);
+      } catch (e) {
+        await db.from('relatorios_envios').update({ status: 'erro', erro: curto(e) }).eq('id', id);
+        throw new ErroHttp(502, curto(e));
+      }
+      return json(req, { dia, whatsapp: 'enviado' });
     }
 
     if (acao === 'teste') {

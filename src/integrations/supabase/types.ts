@@ -4953,6 +4953,7 @@ export type Database = {
           ativo: boolean
           atualizado_em: string
           atualizado_por: string | null
+          conv_numero_id: string | null
           descricao: string | null
           destinatarios: string[]
           dias_semana: number[]
@@ -4972,6 +4973,7 @@ export type Database = {
           ativo?: boolean
           atualizado_em?: string
           atualizado_por?: string | null
+          conv_numero_id?: string | null
           descricao?: string | null
           destinatarios?: string[]
           dias_semana: number[]
@@ -4990,6 +4992,7 @@ export type Database = {
           ativo?: boolean
           atualizado_em?: string
           atualizado_por?: string | null
+          conv_numero_id?: string | null
           descricao?: string | null
           destinatarios?: string[]
           dias_semana?: number[]
@@ -5005,6 +5008,13 @@ export type Database = {
           whatsapp_destino?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "relatorios_automaticos_conv_numero_id_fkey"
+            columns: ["conv_numero_id"]
+            isOneToOne: false
+            referencedRelation: "conv_numeros"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "relatorios_automaticos_evolution_instance_id_fkey"
             columns: ["evolution_instance_id"]

@@ -1,4 +1,4 @@
-import { br, classe, diaISO, type LeadR, type VisitaR } from './dados.ts';
+import { br, classe, diaISO, type LeadR, type ResumoDia, type VisitaR } from './dados.ts';
 
 const ROSA = '#e92662';
 const ROSA_CLARO = '#fdeef3';
@@ -223,4 +223,50 @@ export function relatorioSemanal(leads: LeadR[], visitas: VisitaR[]) {
     whatsapp: null as string | null,
     resumo: { leads: leadsSemana.length, visitas: visitasSemana.length, vendas, furos, conversao },
   };
+}
+
+// ===================== Resumo diário do grupo (WhatsApp) =====================
+const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+const STATUS_LEAD: Record<string, string> = {
+  'NOVO': 'Novo', 'EM CONVERSA': 'Em conversa', 'INTERESSADO': 'Interessado', 'VISITA AGENDADA': 'Visita agendada',
+  'INVESTIDOR': 'Investidor', 'CORRETOR': 'Corretor', 'SEM RENDA': 'Sem renda', 'NÃO INTERESSADO': 'Não interessado',
+};
+const SITUACAO_VISITA: Record<string, string> = {
+  cancelada: 'cancelada', reagendada: 'remarcada', no_show: 'não compareceu', realizada: 'já realizada',
+};
+
+const rotuloStatus = (s: string) => {
+  const t = (s ?? '').trim();
+  if (!t) return 'Sem status';
+  return STATUS_LEAD[t.toUpperCase()] ?? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+};
+const diaCurto = (iso: string) => `${DIAS_SEMANA[new Date(`${iso}T12:00:00Z`).getUTCDay()]}, ${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const horaCurta = (h: string) => (h.endsWith(':00') ? `${Number(h.slice(0, 2))}h` : h.replace(':', 'h'));
+
+/** Mensagem diária do grupo: leads que chegaram no dia (com o status atual) e visitas agendadas no dia. */
+export function resumoDiarioWhatsapp(r: ResumoDia): string {
+  const status = Object.entries(contar(r.leads, (l) => rotuloStatus(l.status))).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const visitas = r.visitas.map((v, i) => {
+    const partes = [
+      v.cliente.trim() || 'Cliente',
+      v.imovel.trim() || 'empreendimento a definir',
+      `visita ${diaCurto(v.data).toLowerCase()} às ${horaCurta(v.hora)}${v.online ? ' (online)' : ''}`,
+    ];
+    if (v.sdr) partes.push(`por ${v.sdr}`);
+    const extra = [v.reagendamento ? 'reagendamento' : '', SITUACAO_VISITA[v.status] ?? ''].filter(Boolean).join(', ');
+    return `${i + 1}. ${partes.join(' · ')}${extra ? ` _(${extra})_` : ''}`;
+  });
+  return [
+    '🤖 _Mensagem automática do MeMude Connect_',
+    '',
+    `📊 *Resumo do dia · ${diaCurto(r.dia)}*`,
+    '',
+    `📥 *Leads que chegaram: ${r.leads.length}*`,
+    ...(status.length ? status.map(([k, n]) => `• ${k}: ${n}`) : ['• Nenhum lead novo']),
+    '',
+    `📅 *Visitas agendadas no dia: ${r.visitas.length}*`,
+    ...(visitas.length ? visitas : ['• Nenhuma visita agendada']),
+    '',
+    '_Status dos leads como estão agora no Connect._',
+  ].join('\n');
 }

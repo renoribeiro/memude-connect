@@ -1,6 +1,7 @@
 // MeMude — convite de agenda de cada visita para os convidados fixos da equipe (fase1_config.agenda_convidados).
 // Chamado pelo banco (gatilho em visitas, x-internal-secret) com { visita_id }. O banco decide se é convite novo,
-// atualização ou cancelamento (agenda_convite_preparar); aqui só se monta o .ics e se envia o e-mail pelo Resend.
+// atualização ou cancelamento (agenda_convite_preparar); aqui só se monta o convite e se envia o e-mail pelo Resend
+// (SMTP com o convite embutido, que entra sozinho no Google Agenda; se falhar, API com o .ics anexo).
 import { autorizar, json, lerJson, preflight, responderErro } from '../_shared/fase1-http.ts';
 
 interface Convite {
@@ -122,6 +123,122 @@ const b64 = (s: string) => {
   return btoa(bin);
 };
 
+// ===== E-mail no formato de convite (iMIP) =====
+// O Gmail só põe o evento na agenda quando o convite vem DENTRO do e-mail (parte text/calendar do
+// multipart/alternative), como o Google Agenda e o Outlook mandam. A API do Resend só aceita o .ics como
+// anexo (vira "arquivo para abrir"), então o envio é por SMTP do próprio Resend, montando o e-mail inteiro.
+const b64Linhas = (s: string) => b64(s).replace(/.{76}/g, '$&\r\n');
+
+/** Assunto com acentos: palavras codificadas de até ~45 bytes, sem quebrar caractere no meio. */
+function assunto(s: string): string {
+  const enc = new TextEncoder();
+  const partes: string[] = [];
+  let atual = '';
+  for (const ch of s) {
+    if (enc.encode(atual + ch).length > 45) { partes.push(atual); atual = ''; }
+    atual += ch;
+  }
+  if (atual) partes.push(atual);
+  return partes.map((p) => `=?UTF-8?B?${b64(p)}?=`).join('\r\n ');
+}
+
+function emailConvite(c: Convite, titulo: string): string {
+  const id = `${c.visita_id}-${c.sequencia}-${Date.now()}`;
+  const mix = `mix-${id}`;
+  const alt = `alt-${id}`;
+  const cal = ics(c);
+  const texto = corpo(c).replace(/<br\s*\/?>/g, '\n').replace(/<\/p>/g, '\n').replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\n{3,}/g, '\n\n').trim();
+  return [
+    `From: ${REMETENTE}`,
+    `To: ${c.convidados.join(', ')}`,
+    `Subject: ${assunto(titulo)}`,
+    `Date: ${new Date().toUTCString()}`,
+    `Message-ID: <convite-${id}@memude.com.br>`,
+    'MIME-Version: 1.0',
+    `Content-Type: multipart/mixed; boundary="${mix}"`,
+    '',
+    `--${mix}`,
+    `Content-Type: multipart/alternative; boundary="${alt}"`,
+    '',
+    `--${alt}`,
+    'Content-Type: text/plain; charset="utf-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    b64Linhas(texto),
+    `--${alt}`,
+    'Content-Type: text/html; charset="utf-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    b64Linhas(corpo(c)),
+    `--${alt}`,
+    `Content-Type: text/calendar; charset="utf-8"; method=${c.metodo}`,
+    'Content-Transfer-Encoding: base64',
+    '',
+    b64Linhas(cal),
+    `--${alt}--`,
+    '',
+    `--${mix}`,
+    `Content-Type: application/ics; name="${c.metodo === 'CANCEL' ? 'cancelamento' : 'convite'}.ics"`,
+    `Content-Disposition: attachment; filename="${c.metodo === 'CANCEL' ? 'cancelamento' : 'convite'}.ics"`,
+    'Content-Transfer-Encoding: base64',
+    '',
+    b64Linhas(cal),
+    `--${mix}--`,
+    '',
+  ].join('\r\n');
+}
+
+/** Cliente SMTP mínimo (TLS direto na 465; as portas 25 e 587 são bloqueadas nas Edge Functions). */
+async function enviarSmtp(chave: string, para: string[], mensagem: string): Promise<void> {
+  const conn = await Deno.connectTls({ hostname: 'smtp.resend.com', port: 465 });
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  let buf = '';
+  const ler = async (): Promise<string> => {
+    for (;;) {
+      const linhas = buf.split('\r\n');
+      for (let i = 0; i < linhas.length - 1; i++) {
+        if (/^\d{3} /.test(linhas[i])) {
+          buf = linhas.slice(i + 1).join('\r\n');
+          return linhas[i];
+        }
+      }
+      const b = new Uint8Array(8192);
+      const n = await conn.read(b);
+      if (n === null) throw new Error('SMTP fechou a conexão');
+      buf += dec.decode(b.subarray(0, n));
+    }
+  };
+  const escrever = async (s: string) => {
+    const bytes = enc.encode(s);
+    let feito = 0;
+    while (feito < bytes.length) feito += await conn.write(bytes.subarray(feito));
+  };
+  const passo = async (linha: string | null, esperado: string) => {
+    if (linha !== null) await escrever(`${linha}\r\n`);
+    const r = await ler();
+    if (!r.startsWith(esperado)) throw new Error(`SMTP ${linha?.split(' ')[0] ?? 'conexão'}: ${r.slice(0, 200)}`);
+  };
+  const tempo = setTimeout(() => { try { conn.close(); } catch { /* já fechada */ } }, 25_000);
+  try {
+    await passo(null, '220');
+    await passo('EHLO memude.com.br', '250');
+    await passo('AUTH LOGIN', '334');
+    await passo(btoa('resend'), '334');
+    await passo(btoa(chave), '235');
+    await passo(`MAIL FROM:<${REMETENTE_EMAIL}>`, '250');
+    for (const e of para) await passo(`RCPT TO:<${e}>`, '250');
+    await passo('DATA', '354');
+    // Linhas que começam com "." ganham outro ponto (regra do SMTP)
+    await passo(`${mensagem.replace(/\r\n\./g, '\r\n..')}\r\n.`, '250');
+    await escrever('QUIT\r\n');
+  } finally {
+    clearTimeout(tempo);
+    try { conn.close(); } catch { /* já fechada */ }
+  }
+}
+
 Deno.serve(async (req) => {
   const pf = preflight(req);
   if (pf) return pf;
@@ -141,6 +258,13 @@ Deno.serve(async (req) => {
       const k = (chave as string | null) || Deno.env.get('RESEND_API_KEY');
       if (!k) throw new Error('Chave do Resend não configurada');
       const prefixo = c.metodo === 'CANCEL' ? 'Cancelada' : c.sequencia > 0 ? 'Atualizada' : 'Convite';
+      // 1º: convite de verdade (entra sozinho no Google Agenda). Se o SMTP falhar, cai no envio antigo (anexo).
+      try {
+        await enviarSmtp(k, c.convidados, emailConvite(c, `${prefixo}: ${titulo(c)} · ${quando(c)}`));
+        return await concluir(servico, c, null);
+      } catch (e) {
+        console.error('agenda-convites smtp', c.visita_id, (e as Error).message);
+      }
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
@@ -166,10 +290,14 @@ Deno.serve(async (req) => {
       erro = (e as Error).message || 'Falha no envio';
     }
 
-    await servico.rpc('agenda_convite_concluir', { p_visita: c.visita_id, p_sequencia: c.sequencia, p_erro: erro });
-    if (erro) console.error('agenda-convites', c.visita_id, erro);
-    return json(req, { ok: !erro, enviado: !erro, metodo: c.metodo, sequencia: c.sequencia }, erro ? 502 : 200);
+    return await concluir(servico, c, erro, 'anexo');
   } catch (err) {
     return responderErro(req, err);
+  }
+
+  async function concluir(servico: Awaited<ReturnType<typeof autorizar>>["servico"], c: Convite, erro: string | null, via = 'convite'): Promise<Response> {
+    await servico.rpc('agenda_convite_concluir', { p_visita: c.visita_id, p_sequencia: c.sequencia, p_erro: erro });
+    if (erro) console.error('agenda-convites', c.visita_id, erro);
+    return json(req, { ok: !erro, enviado: !erro, via, metodo: c.metodo, sequencia: c.sequencia }, erro ? 502 : 200);
   }
 });

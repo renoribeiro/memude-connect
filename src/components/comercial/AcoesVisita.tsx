@@ -119,8 +119,8 @@ export function AcoesVisita({ visita, convites, tarefas, onMensagens, manual = f
       return (
         <Cartao tom={atrasado ? 'perigo' : 'alerta'} icone={AlarmClock} titulo="Corretor aceitou?">
           <p className="text-sm">
-            Aviso por WhatsApp para <strong>{nome(pendente)}</strong> {relativo(pendente.enviado_em, new Date(agora))}.
-            <span className="mt-1 block text-muted-foreground">Mande a mensagem pronta e registre aqui a resposta dele.</span>
+            O Connect mandou o chamado (SIM/NÃO) para <strong>{nome(pendente)}</strong> pelo WhatsApp {relativo(pendente.enviado_em, new Date(agora))}.
+            <span className="mt-1 block text-muted-foreground">Quando ele responder SIM ou NÃO, a resposta entra sozinha. Se ele responder por ligação ou por outro número, registre aqui.</span>
             {atrasado && <span className="mt-1 block font-semibold text-rose-700">Sem resposta há {minutos} min: troque de corretor.</span>}
           </p>
           <Button variant="outline" size="sm" onClick={onMensagens}><MessageCircle /> Ver mensagem para o corretor</Button>

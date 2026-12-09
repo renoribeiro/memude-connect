@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Bell, CheckCircle, AlertCircle, Info, X, Calendar, UserPlus, Clock, XCircle, LifeBuoy, MessageSquareQuote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -66,6 +66,14 @@ export function NotificationSystem() {
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [queryClient, user?.id]);
+
+  // Aviso fixo (metadata.fixo): abre o pop-up ao entrar no Connect até a pessoa marcar como visto
+  const fixosVistos = useRef(new Set<string>());
+  useEffect(() => {
+    if (popup) return;
+    const fixo = notifications.find((n) => !n.read && n.metadata?.popup && n.metadata?.fixo && !fixosVistos.current.has(n.id));
+    if (fixo) { fixosVistos.current.add(fixo.id); setPopup(fixo); }
+  }, [notifications, popup]);
 
   const abrir = (n: Notificacao) => {
     if (!n.read) marcar.mutate([n.id]);

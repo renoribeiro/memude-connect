@@ -29,6 +29,15 @@ describe('renderização das mensagens', () => {
     expect(texto).toContain('📍 *Local:* Decorado – Av. Washington Soares, 100 – Edson Queiroz');
   });
 
+  it('endereço do encontro: Local com número vale como endereço (igual ao envio automático)', () => {
+    const d0 = 'Horário: [HORÁRIO]\nLocal: Stand do empreendimento [EMPREENDIMENTO] ([ENDEREÇO])\nCorretor: [NOME DO CORRETOR]';
+    expect(renderizar(d0, { ...dados, localNome: 'Rua Leonardo Mota, 1492' }))
+      .toBe('Horário: 14:30\nLocal: Vista Costeira\nEndereço: Rua Leonardo Mota, 1492\nCorretor: Ricardo Lima');
+    expect(renderizar(d0, dados))
+      .toBe('Horário: 14:30\nLocal: Decorado · Vista Costeira\nEndereço: Av. Washington Soares, 100 – Edson Queiroz\nCorretor: Ricardo Lima');
+    expect(renderizar('📍 *Local:* [LOCAL]', { ...dados, localNome: 'Rua Leonardo Mota, 1492' })).toBe('📍 *Local:* Rua Leonardo Mota, 1492');
+  });
+
   it('contato do cliente para o corretor (MSG 2C)', () => {
     const texto = renderizar('📱 WhatsApp: [TELEFONE DO CLIENTE]\n💬 Conversar: [WHATSAPP DO CLIENTE]',
       { ...dados, telefoneCliente: '(85) 98888-7777', telefoneClienteExibicao: '(85) 98888-7777' });

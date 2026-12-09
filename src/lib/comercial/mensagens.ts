@@ -1,5 +1,6 @@
 import { formatarData, formatarHora } from './datas';
 import { linkWhatsApp, telefoneCanonico } from './telefone';
+import { ehLocalOnline } from './constantes';
 
 export type Destino = 'cliente' | 'corretor' | 'grupo';
 export type Momento = 'criacao' | 'aceite' | 'd2' | 'd1' | 'd0' | 'realizada' | 'no_show' | 'reagendada';
@@ -58,9 +59,19 @@ export function enderecoCompleto(endereco?: string | null, bairro?: string | nul
   return e || b || '';
 }
 
+/**
+ * Endereço do encontro (igual ao envio automático, vma_render): "Local" com número já é o endereço
+ * (ex.: decorado em outra rua); senão o local é o tipo (Decorado, Stand…) e o endereço vem do campo Endereço.
+ */
+export function encontro(d: DadosMensagem): { tipo: string | null; endereco: string | null } {
+  const nome = d.localNome?.trim() || null;
+  if (nome && /\d/.test(nome)) return { tipo: null, endereco: nome };
+  return { tipo: nome, endereco: enderecoCompleto(d.endereco, d.bairro) || null };
+}
+
 export function variaveis(d: DadosMensagem): Record<string, string> {
-  const endereco = enderecoCompleto(d.endereco, d.bairro);
-  const local = [d.localNome?.trim(), endereco].filter(Boolean).join(' – ');
+  const { tipo, endereco } = encontro(d);
+  const local = [tipo, endereco].filter(Boolean).join(' – ');
   return {
     '[DATA]': formatarData(d.data),
     '[HORÁRIO]': formatarHora(d.hora),
@@ -79,7 +90,13 @@ export function variaveis(d: DadosMensagem): Record<string, string> {
 
 export function renderizar(conteudo: string, d: DadosMensagem): string {
   const v = variaveis(d);
-  return conteudo.replace(/\[[A-ZÁÉÍÓÚÂÊÔÃÕÇ ]+\]/g, (m) => v[m] ?? m);
+  const texto = conteudo.replace(/\[[A-ZÁÉÍÓÚÂÊÔÃÕÇ ]+\]/g, (m) => v[m] ?? m).split(' (—)').join('');
+  if (ehLocalOnline(d.localNome)) return texto;
+  // Linha "Local: …" das mensagens ao cliente: tipo e empreendimento, e o endereço do encontro na linha de baixo
+  const { tipo, endereco } = encontro(d);
+  return texto.split('\n').flatMap((linha) => (/^Local:/.test(linha)
+    ? [`Local: ${[tipo, d.empreendimento?.trim()].filter(Boolean).join(' · ')}`, ...(endereco ? [`Endereço: ${endereco}`] : [])]
+    : [linha])).join('\n');
 }
 
 export function linkMensagem(destino: Destino, texto: string, telefones: { cliente?: string | null; corretor?: string | null }) {

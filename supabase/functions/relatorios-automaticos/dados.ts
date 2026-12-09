@@ -85,14 +85,14 @@ export function classe(status: string): 'venda' | 'realizada' | 'furo' | 'agenda
 export interface VisitaAgendada {
   cliente: string; imovel: string; data: string; hora: string; online: boolean; status: string; sdr: string; reagendamento: boolean;
 }
-export interface ResumoDia { dia: string; leads: { status: string }[]; visitas: VisitaAgendada[] }
+export interface ResumoDia { dia: string; leads: { status: string; fonte: string }[]; visitas: VisitaAgendada[] }
 
 /** Leads que chegaram no dia (data de entrada) e visitas AGENDADAS no dia (criadas naquele dia, para qualquer data de visita). */
 export async function resumoDoDia(db: SupabaseClient, dia: string): Promise<ResumoDia> {
   const de = new Date(`${dia}T00:00:00-03:00`);
   const ate = new Date(de.getTime() + 86_400_000);
   const [l, v] = await Promise.all([
-    db.from('leads').select('status_atendimento, planilha_extra').is('deleted_at', null).eq('data_entrada', dia).limit(5000),
+    db.from('leads').select('status_atendimento, fonte, planilha_extra').is('deleted_at', null).eq('data_entrada', dia).limit(5000),
     db.from('visitas')
       // visit_cycles tem duas ligações com visitas (a visita e a anterior): indica qual usar, senão a consulta é ambígua
       .select('data_visita, horario_visita, status, online, criado_por, leads(nome), empreendimentos(nome), visit_cycles!visit_cycles_visita_id_fkey(previous_visita_id)')
@@ -110,6 +110,7 @@ export async function resumoDoDia(db: SupabaseClient, dia: string): Promise<Resu
     dia,
     leads: (l.data ?? []).map((x) => ({
       status: (x.planilha_extra as { status_label?: string } | null)?.status_label ?? x.status_atendimento ?? '',
+      fonte: (x.fonte ?? '').trim(),
     })),
     visitas: (v.data ?? []).map((x) => {
       const ciclo = x.visit_cycles as { previous_visita_id?: string | null } | { previous_visita_id?: string | null }[] | null;

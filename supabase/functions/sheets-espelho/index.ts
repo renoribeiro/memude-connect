@@ -1,5 +1,6 @@
 // Espelho somente leitura das abas LEADS e VISITAS da planilha "CRM MeMude 2025".
-// Modos: diario (cron 17h30/17h45: importa linhas novas, confere e envia) · enviar · conferencia · reconstruir · importar · puxar (status da planilha → core) · inspecionar · proteger.
+// Modos: diario (cron 17h30/17h45: importa linhas novas, confere e envia) · enviar · conferencia · reconstruir · importar · puxar (status da planilha → core) · inspecionar · proteger
+// · padronizar_status (só a célula de status, rótulos antigos → padrão da equipe) · limpar_apagadas (tira visitas apagadas, com cópia da aba).
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { autorizar, ErroHttp, json, lerJson, preflight, responderErro } from '../_shared/fase1-http.ts';
 import { chaveTelefone } from '../_shared/fase1-phone.ts';
@@ -285,6 +286,56 @@ async function importar(db: SupabaseClient, planilha: string, aba: Aba, aPartirD
     proxima_linha: proxima, colunas_nao_mapeadas: e.naoMapeadas };
 }
 
+// ===== Arrumação da aba VISITAS =====
+// Rótulos que o Connect gravava antes do padrão da equipe (09/12/2026)
+const ROTULOS_ANTIGOS = new Set(['Agendada', 'Confirmada', 'Aguardando corretor', 'Realizada', 'No-show', 'Reagendada', 'Cancelada']);
+
+/** Troca só a célula de status das linhas que ainda têm o rótulo antigo do Connect pelo rótulo do padrão da equipe. */
+async function padronizarStatus(db: SupabaseClient, planilha: string) {
+  const e = await estrutura(planilha, 'VISITAS');
+  const interpretado = e.locale.toLowerCase().startsWith('pt');
+  const dados = await lerAba(planilha, e);
+  const idCol = e.mapa[COLUNA_ID.VISITAS];
+  const stCol = e.mapa.status;
+  if (stCol === undefined) throw new ErroHttp(400, 'A aba VISITAS não tem a coluna Status');
+  const registros = new Map((await todosRegistros(db, 'VISITAS')).map((r) => [r.registro_id, r.linha]));
+  const faixas: Faixa[] = [];
+  const trocas: Record<string, number> = {};
+  dados.forEach((row, i) => {
+    if (i === 0) return;
+    const atual = (row[stCol] ?? '').trim();
+    if (!ROTULOS_ANTIGOS.has(atual)) return;
+    const novo = registros.get((row[idCol] ?? '').trim())?.status;
+    if (!novo || novo === atual) return;
+    faixas.push({ range: `'VISITAS'!${coluna(stCol)}${i + 1}`, values: [[valorSeguro(novo, interpretado)]] });
+    trocas[`${atual} → ${novo}`] = (trocas[`${atual} → ${novo}`] ?? 0) + 1;
+  });
+  await gravar(planilha, faixas, interpretado);
+  return { atualizadas: faixas.length, trocas };
+}
+
+/** Tira da aba VISITAS as linhas de visitas apagadas no Connect (testes). Antes, faz uma cópia da aba. */
+async function limparApagadas(db: SupabaseClient, planilha: string) {
+  const e = await estrutura(planilha, 'VISITAS');
+  const dados = await lerAba(planilha, e);
+  const idCol = e.mapa[COLUNA_ID.VISITAS];
+  const { data, error } = await db.from('visitas').select('id').not('deleted_at', 'is', null).limit(5000);
+  if (error) throw error;
+  const apagadas = new Set((data ?? []).map((x) => String(x.id)));
+  const indices: number[] = [];
+  dados.forEach((row, i) => { if (i > 0 && apagadas.has((row[idCol] ?? '').trim())) indices.push(i); });
+  if (!indices.length) return { removidas: 0 };
+  const carimbo = new Date().toLocaleString('sv-SE', { timeZone: 'America/Fortaleza' }).slice(0, 16).replace(/[-: ]/g, '');
+  const backup = `VISITAS backup ${carimbo}`;
+  await sheets(planilha, ':batchUpdate', { requests: [{ duplicateSheet: { sourceSheetId: e.sheetId, newSheetName: backup } }] });
+  // De baixo para cima, para os índices não mudarem
+  const pedidos = indices.sort((a, b) => b - a).map((i) => ({
+    deleteDimension: { range: { sheetId: e.sheetId, dimension: 'ROWS', startIndex: i, endIndex: i + 1 } },
+  }));
+  await sheets(planilha, ':batchUpdate', { requests: pedidos });
+  return { removidas: indices.length, linhas: indices.map((i) => i + 1).sort((a, b) => a - b), backup };
+}
+
 // ===== Reconstrução e proteção =====
 async function reconstruir(db: SupabaseClient, planilha: string, aba: Aba) {
   const e = await estrutura(planilha, aba);
@@ -431,6 +482,12 @@ Deno.serve(async (req) => {
         if (!aba) throw new ErroHttp(400, 'Informe a aba');
         if (corpo.aplicar !== true) return json(req, { modo, ...(await puxar(db, planilha, aba, false)) }); // simulação não registra execução
         resultado = await puxar(db, planilha, aba, true);
+        break;
+      case 'padronizar_status':
+        resultado = await padronizarStatus(db, planilha);
+        break;
+      case 'limpar_apagadas':
+        resultado = await limparApagadas(db, planilha);
         break;
       case 'inspecionar':
         return json(req, await inspecionar(planilha));

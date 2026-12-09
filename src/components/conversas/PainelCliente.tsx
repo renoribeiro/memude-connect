@@ -394,7 +394,7 @@ export function PainelCliente({ conversaId, equipe, aoGerenciarEtiquetas }: {
       {lead && agendando && (
         <AgendarVisitaDialog aberto={agendando} onOpenChange={setAgendando}
           lead={{ id: lead.id, nome: lead.nome, empreendimento_id: lead.empreendimento_id, fonte: lead.fonte, observacoes: lead.observacoes }}
-          onAgendada={() => toast.success('Visita agendada. O corretor recebe o convite no app.')} />
+          onAgendada={() => undefined} />
       )}
     </div>
   );

@@ -109,6 +109,8 @@ async function enviarAba(planilha: string, aba: Aba, itens: Item[]) {
     if (alvo === undefined) {
       const k = chaveLinha(aba, item.linha.telefone, item.linha['data visita']);
       const candidatas = k ? livres.get(k) : undefined;
+      // Visita apagada ou cancelada e lead apagado: só atualizam a linha que já existe; nunca abrem linha nova
+      if (!candidatas?.length && item.linha._so_atualizar) continue;
       alvo = candidatas?.length ? candidatas.shift()! : proxima++;
       porId.set(item.registro_id, alvo);
     }
@@ -195,6 +197,8 @@ async function conferir(db: SupabaseClient, planilha: string, apenasFaltantes = 
     for (const r of registros) {
       noBanco.add(r.registro_id);
       const row = naPlanilha.get(r.registro_id);
+      // Apagados e cancelados fora da planilha continuam fora (não são "faltantes")
+      if (!row && r.linha._so_atualizar) continue;
       if (!row) faltantes.push(r.registro_id);
       const difere = !row || Object.entries(e.mapa).some(([campo, col]) =>
         campo in r.linha && normValor(row[col]) !== normValor(r.linha[campo]));

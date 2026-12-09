@@ -402,7 +402,7 @@ export function useTarefasPendentes() {
       const fimDoDia = new Date(`${somarDias(hojeISO(), 1)}T00:00:00-03:00`).toISOString();
       const { data, error } = await supabase
         .from('tarefas')
-        .select('*, visitas(id, visit_code, data_visita, horario_visita, status, local_nome, tentativas_remarcar, no_show_em, escalada_em, leads(nome, telefone_exibicao), empreendimentos(nome), corretores!visitas_corretor_id_fkey(profiles(first_name, last_name)), visit_cycles(aviso_corretor)), leads(id, nome)')
+        .select('*, visitas(id, visit_code, data_visita, horario_visita, status, local_nome, tentativas_remarcar, no_show_em, escalada_em, leads(nome, telefone_exibicao), empreendimentos(nome), corretores!visitas_corretor_id_fkey(profiles(first_name, last_name)), visit_cycles!visit_cycles_visita_id_fkey(aviso_corretor)), leads(id, nome)')
         .eq('status', 'pendente')
         .lt('disponivel_em', fimDoDia)
         .order('vence_em')

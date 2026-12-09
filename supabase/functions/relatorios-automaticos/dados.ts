@@ -80,3 +80,46 @@ export function classe(status: string): 'venda' | 'realizada' | 'furo' | 'agenda
   if (s.includes('agendada') || ['confirmada', 'aguardando corretor'].includes(s)) return 'agendada';
   return 'outro';
 }
+
+// ===== Resumo diário do grupo (WhatsApp): sempre do próprio Connect =====
+export interface VisitaAgendada {
+  cliente: string; imovel: string; data: string; hora: string; online: boolean; status: string; sdr: string; reagendamento: boolean;
+}
+export interface ResumoDia { dia: string; leads: { status: string }[]; visitas: VisitaAgendada[] }
+
+/** Leads que chegaram no dia (data de entrada) e visitas AGENDADAS no dia (criadas naquele dia, para qualquer data de visita). */
+export async function resumoDoDia(db: SupabaseClient, dia: string): Promise<ResumoDia> {
+  const de = new Date(`${dia}T00:00:00-03:00`);
+  const ate = new Date(de.getTime() + 86_400_000);
+  const [l, v] = await Promise.all([
+    db.from('leads').select('status_atendimento, planilha_extra').is('deleted_at', null).eq('data_entrada', dia).limit(5000),
+    db.from('visitas')
+      // visit_cycles tem duas ligações com visitas (a visita e a anterior): indica qual usar, senão a consulta é ambígua
+      .select('data_visita, horario_visita, status, online, criado_por, leads(nome), empreendimentos(nome), visit_cycles!visit_cycles_visita_id_fkey(previous_visita_id)')
+      .is('deleted_at', null).gte('created_at', de.toISOString()).lt('created_at', ate.toISOString()).order('created_at').limit(500),
+  ]);
+  if (l.error) throw l.error;
+  if (v.error) throw v.error;
+  const ids = [...new Set((v.data ?? []).map((x) => x.criado_por).filter(Boolean))] as string[];
+  const nomes = new Map<string, string>();
+  if (ids.length) {
+    const { data } = await db.from('profiles').select('user_id, first_name').in('user_id', ids);
+    for (const p of data ?? []) nomes.set(p.user_id, (p.first_name ?? '').trim());
+  }
+  return {
+    dia,
+    leads: (l.data ?? []).map((x) => ({
+      status: (x.planilha_extra as { status_label?: string } | null)?.status_label ?? x.status_atendimento ?? '',
+    })),
+    visitas: (v.data ?? []).map((x) => {
+      const ciclo = x.visit_cycles as { previous_visita_id?: string | null } | { previous_visita_id?: string | null }[] | null;
+      const anterior = Array.isArray(ciclo) ? ciclo[0]?.previous_visita_id : ciclo?.previous_visita_id;
+      return {
+        cliente: (x.leads as { nome?: string } | null)?.nome ?? '',
+        imovel: (x.empreendimentos as { nome?: string } | null)?.nome ?? '',
+        data: x.data_visita, hora: String(x.horario_visita ?? '').slice(0, 5), online: !!x.online, status: x.status,
+        sdr: nomes.get(x.criado_por ?? '') ?? '', reagendamento: !!anterior,
+      };
+    }),
+  };
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   AlarmClock, ArrowRight, CalendarClock, Check, CheckCircle2, Flag, Loader2, PhoneOff, RefreshCw, ThumbsDown, ThumbsUp,
-  MessageCircle, Smartphone, UserRoundCheck, UserRoundX, XCircle,
+  ListChecks, MessageCircle, Smartphone, UserRoundCheck, UserRoundX, XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -15,6 +15,7 @@ import { MOTIVOS_CANCELAMENTO, ROTULO_TAREFA } from '@/lib/comercial/constantes'
 import { formatarData, formatarDataHora, hojeISO, inicioVisita, relativo } from '@/lib/comercial/datas';
 import { SeletorCorretor, type CorretorEscolhido } from './SeletorCorretor';
 import { ComoFoiVisitaEquipe } from './ComoFoiVisitaEquipe';
+import { abrirGuiaChamadoManual } from './GuiaChamadoManual';
 
 export type Visita = {
   id: string; status: string; data_visita: string; horario_visita: string; empreendimento_id: string | null;
@@ -123,7 +124,10 @@ export function AcoesVisita({ visita, convites, tarefas, onMensagens, manual = f
             <span className="mt-1 block text-muted-foreground">Quando ele responder SIM ou NÃO, a resposta entra sozinha. Se ele responder por ligação ou por outro número, registre aqui.</span>
             {atrasado && <span className="mt-1 block font-semibold text-rose-700">Sem resposta há {minutos} min: troque de corretor.</span>}
           </p>
-          <Button variant="outline" size="sm" onClick={onMensagens}><MessageCircle /> Ver mensagem para o corretor</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={onMensagens}><MessageCircle /> Ver mensagem para o corretor</Button>
+            <Button variant="outline" size="sm" onClick={() => abrirGuiaChamadoManual(visita.id)}><ListChecks /> Ver o passo a passo</Button>
+          </div>
           {botoes}
           <TrocarCorretor visita={visita} titulo={atrasado ? 'Escolher outro corretor' : 'Trocar de corretor'} />
         </Cartao>
@@ -235,7 +239,7 @@ function EscolherEConvidar({ visita, onFeito }: { visita: Visita; onFeito?: () =
         onClick={() => acao.mutate({
           rpc: 'visita_convidar_corretor',
           args: { p_visita_id: visita.id, p_corretor_id: escolhido!.id, p_score: escolhido!.score, p_motivo: escolhido!.motivo },
-          sucesso: `Convite registrado para ${escolhido!.nome} · envie a MSG 2A`,
+          sucesso: `Chamado enviado para ${escolhido!.nome}`,
         }, { onSuccess: onFeito })}>
         {acao.isPending ? <Loader2 className="animate-spin" /> : <ArrowRight />} Convidar {escolhido?.nome.split(' ')[0] ?? 'corretor'}
       </Button>

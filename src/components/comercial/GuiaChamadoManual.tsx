@@ -25,7 +25,7 @@ export function abrirGuiaChamadoManual(visitaId: string) {
 }
 
 type Envio = { texto: string; status: string | null; enviar_em: string | null; enviada_em: string | null; erro: string | null };
-type Guia = Partial<Record<'msg1' | 'msg2a' | 'msg2b' | 'msg3' | 'msg4' | 'd1_corretor', Envio>>;
+type Guia = Partial<Record<'msg1' | 'msg2a' | 'msg2b' | 'msg2c' | 'msg3' | 'msg4' | 'd1_corretor', Envio>>;
 
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: FUSO });
 
@@ -126,6 +126,13 @@ function Conteudo({ visitaId, fechar }: { visitaId: string; fechar: () => void }
           <Caminho tom="ok" icone={ThumbsUp} titulo="Respondeu SIM" ativo={aceitou}>
             <Passo quem="connect">Registra o aceite sozinho e te avisa. A visita vira <strong>Agendada</strong>.</Passo>
             <Passo quem="connect">Manda ao <strong>corretor</strong> a confirmação com o manual (MSG 2B).</Passo>
+            <Passo quem="connect">
+              Manda ao <strong>corretor</strong> o contato do cliente (WhatsApp) e o perfil (MSG 2C), para ele chamar o cliente.
+              <span className="mt-1 flex flex-wrap items-center gap-2">
+                <StatusEnvio envio={m.msg2c} carregando={guia.isLoading} />
+                <Button size="sm" variant="outline" className="h-7" disabled={!m.msg2c} onClick={() => copiar('msg2c', 'corretor')}><Copy /> Copiar contato</Button>
+              </span>
+            </Passo>
             <Passo quem="connect">Manda ao <strong>cliente</strong> quem é o corretor (MSG 3).</Passo>
             <Passo quem="voce">
               Copie e mande no <strong>grupo da equipe</strong> o “+1 visita agendada” (MSG 4).

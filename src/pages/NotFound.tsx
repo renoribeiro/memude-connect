@@ -11,7 +11,7 @@ const NotFound = () => {
   return (
     <main className="flex min-h-[100dvh] items-center justify-center bg-background px-5 py-8">
       <div className="w-full max-w-md space-y-6 text-center">
-        <div className="flex justify-center"><Logo size="md" /></div>
+        <div className="flex justify-center"><Logo size="md" showText={false} /></div>
         <section className="space-y-5 rounded-[22px] border border-mm-borda-suave bg-card p-8">
           <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-mm-lilas">
             <MapPin className="h-9 w-9 text-primary" aria-hidden />

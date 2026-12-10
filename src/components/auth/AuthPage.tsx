@@ -98,7 +98,7 @@ const AuthPage = () => {
     <div className="flex min-h-[100dvh] items-center justify-center bg-background px-5 py-8">
       <div className="w-full max-w-md space-y-6">
         <div className="flex justify-center">
-          <Logo size="md" />
+          <Logo size="md" showText={false} />
         </div>
 
         <Card className="rounded-[22px] border-mm-borda-suave shadow-none">

@@ -378,7 +378,7 @@ function NoShow({ visita, podeEscalar }: { visita: Visita; podeEscalar: boolean 
         {visita.ultima_tentativa_remarcar && ` · última ${relativo(visita.ultima_tentativa_remarcar)}`}
       </p>
       {visita.escalada_em ? (
-        <p className="rounded-md bg-card/70 px-3 py-2 text-sm font-medium text-rose-800">Escalada para o Ramon {relativo(visita.escalada_em)}.</p>
+        <p className="rounded-md bg-card/70 px-3 py-2 text-sm font-medium text-rose-800">Escalada para a SDR que agendou {relativo(visita.escalada_em)}.</p>
       ) : (
         <>
           <div className="flex gap-2">
@@ -389,8 +389,8 @@ function NoShow({ visita, podeEscalar }: { visita: Visita; podeEscalar: boolean 
           </div>
           <Button variant="destructive" className="w-full" disabled={!podeEscalar || acao.isPending}
             title={podeEscalar ? undefined : 'Liberado após 2 tentativas ou 72h do no-show'}
-            onClick={() => acao.mutate({ rpc: 'visita_escalar', args: { p_visita_id: visita.id, p_observacao: obs || null }, sucesso: 'Escalada para o Ramon' })}>
-            <Flag /> Escalar para Ramon
+            onClick={() => acao.mutate({ rpc: 'visita_escalar', args: { p_visita_id: visita.id, p_observacao: obs || null }, sucesso: 'Escalada para a SDR que agendou' })}>
+            <Flag /> Escalar para a SDR que agendou
           </Button>
           {!podeEscalar && <p className="text-center text-xs text-muted-foreground">Liberado após 2 tentativas ou 72h do no-show.</p>}
         </>

@@ -148,6 +148,7 @@ export function AcoesVisita({ visita, convites, tarefas, onMensagens, manual = f
       <div className="space-y-3">
         <Cartao icone={UserRoundCheck} titulo="Confirmações com o cliente">
           {!confirmacoes.length && <p className="text-sm text-muted-foreground">Sem confirmações para esta visita.</p>}
+          {confirmacoes.length > 0 && <p className="text-xs text-muted-foreground">Os lembretes ao cliente saem sozinhos. Se ele responder confirmando (“sim”, “confirmo”, “estarei lá”), marca sozinho.</p>}
           <ul className="space-y-2">
             {confirmacoes.map((t) => {
               const etapa = t.tipo.replace('confirmacao_', '');

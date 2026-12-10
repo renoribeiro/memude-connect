@@ -241,7 +241,7 @@ function MensagensAutomaticas({ f, setF }: { f: Record<string, unknown>; setF: (
       </p>
       <p className="-mt-2 mb-4 text-xs text-muted-foreground">
         O corretor recebe os lembretes no app (notificação): 5 dias antes, na véspera, 3 horas antes e 30 minutos antes.
-        Se o cliente responder que não pode ir, a SDR e o closer são avisados na hora.
+        Se o cliente responder que não pode ir, a SDR e o closer são avisados na hora; se responder confirmando, a confirmação é marcada sozinha.
       </p>
       <label htmlFor="mensagens_auto" className="flex cursor-pointer items-start gap-3 rounded-lg border p-3">
         <Switch id="mensagens_auto" checked={ligado} onCheckedChange={(c) => setF({ ...f, mensagens_auto: c })} className="mt-0.5" />

@@ -35,14 +35,14 @@ export interface DadosMensagem {
 }
 
 export const MOMENTOS: { chave: Momento; titulo: string; quem: string }[] = [
-  { chave: 'criacao', titulo: 'Criação da visita', quem: 'Ramon' },
-  { chave: 'aceite', titulo: 'Corretor aceitou', quem: 'Ramon' },
-  { chave: 'd2', titulo: 'Lembrete D-2', quem: 'Ramon' },
-  { chave: 'd1', titulo: 'Lembrete D-1', quem: 'Ramon' },
-  { chave: 'd0', titulo: 'Dia da visita (D0)', quem: 'Lucas' },
-  { chave: 'realizada', titulo: 'Visita realizada', quem: 'Lucas' },
-  { chave: 'no_show', titulo: 'No-show', quem: 'Lucas' },
-  { chave: 'reagendada', titulo: 'Visita reagendada', quem: 'Lucas' },
+  { chave: 'criacao', titulo: 'Criação da visita', quem: 'a SDR' },
+  { chave: 'aceite', titulo: 'Corretor aceitou', quem: 'a SDR' },
+  { chave: 'd2', titulo: 'Lembrete D-2', quem: 'a SDR' },
+  { chave: 'd1', titulo: 'Lembrete D-1', quem: 'a SDR' },
+  { chave: 'd0', titulo: 'Dia da visita (D0)', quem: 'o closer' },
+  { chave: 'realizada', titulo: 'Visita realizada', quem: 'o closer' },
+  { chave: 'no_show', titulo: 'No-show', quem: 'o closer' },
+  { chave: 'reagendada', titulo: 'Visita reagendada', quem: 'o closer' },
 ];
 
 const vazio = (v?: string | null) => (v && v.trim() ? v.trim() : '—');

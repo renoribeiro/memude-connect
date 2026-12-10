@@ -212,7 +212,7 @@ export function AgendarVisitaDialog({ aberto, onOpenChange, lead, onAgendada }: 
                 <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Como avisar o corretor">
                   {([
                     { v: 'app' as const, icone: Smartphone, titulo: 'Chamado no app', texto: 'Ele aceita no celular e a visita fica Agendada sozinha.' },
-                    { v: 'whatsapp' as const, icone: MessageCircle, titulo: 'Mensagem no WhatsApp', texto: 'Você envia a mensagem pronta e registra aqui se ele aceitou.' },
+                    { v: 'whatsapp' as const, icone: MessageCircle, titulo: 'Mensagem no WhatsApp', texto: 'O Connect manda o SIM/NÃO no WhatsApp dele e registra a resposta.' },
                   ]).map((o) => (
                     <button key={o.v} type="button" role="radio" aria-checked={aviso === o.v} onClick={() => escolherAviso(o.v)}
                       className={cn('rounded-2xl border p-3 text-left transition-colors', aviso === o.v ? 'border-primary bg-accent' : 'hover:bg-muted')}>

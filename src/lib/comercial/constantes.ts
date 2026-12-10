@@ -52,7 +52,7 @@ export const ROTULO_TAREFA: Record<string, string> = {
   confirmacao_d1: 'Confirmação D-1',
   confirmacao_d0: 'Confirmação D0',
   registrar_resultado: 'Registrar resultado',
-  retorno: 'Retorno pós-visita',
+  retorno: 'Feedback da visita',
   proximo_passo: 'Próximo passo',
   remarcar_no_show: 'Remarcar no-show',
   escalada: 'Escalada pelo closer',

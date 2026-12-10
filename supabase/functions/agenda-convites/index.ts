@@ -59,6 +59,8 @@ function titulo(c: Convite): string {
 
 function local(c: Convite): string {
   if (c.online) return 'Online (videochamada na Sala MeMude)';
+  // Igual às mensagens: "Local" com número já é o endereço do encontro (ex.: decorado em outra rua)
+  if (/\d/.test(limpar(c.ponto_encontro))) return limpar(c.ponto_encontro);
   return [limpar(c.ponto_encontro), limpar(c.endereco)].filter(Boolean).join(' — ') || limpar(c.empreendimento);
 }
 

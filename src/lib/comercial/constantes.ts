@@ -46,6 +46,9 @@ export const COR_STATUS_VISITA: Record<string, { badge: string; ponto: string; b
 
 export const STATUS_VISITA_ATIVOS: string[] = ['aguardando_corretor', 'agendada', 'confirmada'];
 
+/** Tarefas mais comuns (um clique preenche o "O que fazer" no Agendar tarefa e a atividade pós-visita). */
+export const ATIVIDADES_SUGERIDAS = ['Ligar para o cliente', 'Enviar simulação', 'Enviar proposta', 'Mandar mensagem no WhatsApp', 'Agendar nova visita', 'Cobrar documentação'];
+
 export const ROTULO_TAREFA: Record<string, string> = {
   aceite_corretor: 'Aceite do corretor',
   confirmacao_d2: 'Confirmação D-2',

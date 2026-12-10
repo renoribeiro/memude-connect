@@ -17,6 +17,7 @@ import { FONTES, STATUS_ATENDIMENTO } from '@/lib/comercial/constantes';
 import { formatarData, formatarDataHora, formatarHora } from '@/lib/comercial/datas';
 import { telefoneCanonico } from '@/lib/comercial/telefone';
 import { AgendarVisitaDialog } from '@/components/comercial/AgendarVisitaDialog';
+import { BotaoAgendarTarefa } from '@/components/comercial/AgendarTarefaDialog';
 import { VisitasDoCliente } from '@/components/comercial/VisitasDoCliente';
 import { AcompanhamentoIA, type ConversaIA, type MudancaIA } from '@/components/comercial/AcompanhamentoIA';
 import { VisitaPainel } from '@/components/comercial/VisitaPainel';
@@ -77,6 +78,7 @@ export default function LeadPerfilPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             {wa && <Button variant="outline" asChild><a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer noopener"><MessageCircle /> WhatsApp</a></Button>}
+            <BotaoAgendarTarefa lead={{ id: lead.id, nome: lead.nome }} />
             <Button onClick={() => setAgendar(true)}><CalendarPlus /> Agendar visita</Button>
           </div>
         </header>

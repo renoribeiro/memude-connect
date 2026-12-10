@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
-  useAlertas, useConversa, useEtiquetas, useListaConversas, useNumeros, useMarcarNaoLida, useMarcasConversa, useTempoRealConversas,
+  useAlertas, useConversa, useEtiquetas, useListaConversas, useNumeros, useMarcarNaoLida, useMarcarTodasLidas, useMarcasConversa, useTempoRealConversas,
 } from '@/hooks/conversas/dados';
 import { useMensagensDoServiceWorker, usePush } from '@/hooks/conversas/usePush';
 import { nomeDaConversa } from '@/lib/conversas/formato';
@@ -143,6 +143,7 @@ export default function ConversasPage() {
   }), [mudar]);
   const { data: marcas, isSuccess: marcasProntas } = useMarcasConversa(ativa, isComercial);
   const { mutate: marcarLeitura } = useMarcarNaoLida();
+  const marcarTodas = useMarcarTodasLidas();
   // Abrir a conversa tira a marca "não lida" (também quando não há mensagem nova do cliente para o chat marcar como lida)
   const conferida = useRef<string | null>(null);
   const marcada = daLista ? !!daLista.marcada_nao_lida : marcasProntas ? !!marcas?.marcada_nao_lida : null;
@@ -228,7 +229,8 @@ export default function ConversasPage() {
               <div className="flex w-full min-w-0 flex-col border-r border-mm-borda-suave md:w-[340px] lg:w-[380px] md:shrink-0">
                 <ListaConversas conversas={conversas} carregando={isLoading} erro={isError} aoTentar={() => refetch()} filtro={filtro} aoFiltrar={setFiltro}
                   busca={busca} aoBuscar={setBusca} ativa={ativa} aoAbrir={abrir} aoNova={() => setNova(true)}
-                  etiqueta={etiqueta} aoEtiqueta={isComercial ? setEtiqueta : undefined} numero={numero} aoNumero={isComercial ? setNumero : undefined} acoes={isComercial ? acoesMenu : undefined} />
+                  etiqueta={etiqueta} aoEtiqueta={isComercial ? setEtiqueta : undefined} numero={numero} aoNumero={isComercial ? setNumero : undefined} acoes={isComercial ? acoesMenu : undefined}
+                  aoMarcarTodasLidas={() => marcarTodas.mutate(isComercial ? numero : null)} marcandoTodas={marcarTodas.isPending} />
               </div>
             )}
             {mostrarChat && (

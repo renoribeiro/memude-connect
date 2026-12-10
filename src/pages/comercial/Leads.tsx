@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowDown, ArrowUp, ArrowUpDown, CalendarPlus, ChevronLeft, ChevronRight, Columns3, Copy, Filter,
-  Pencil, Search, Trash2, UserPlus, Users, X,
+  Loader2, Pencil, Search, Trash2, UserPlus, UserRound, Users, X,
 } from 'lucide-react';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 import { Button } from '@/components/ui/button';
@@ -465,15 +467,46 @@ function useEdicao(valor: string, onSalvar: (v: string) => void) {
   return { editando, setEditando, rascunho, setRascunho, ref, confirmar, teclas };
 }
 
+/** Clicar no nome abre a conversa com o lead (a que já existe ou uma nova, vazia, sem enviar nada). */
+function useAbrirConversaDoLead() {
+  const navegar = useNavigate();
+  const [abrindo, setAbrindo] = useState<string | null>(null);
+  const abrir = async (leadId: string) => {
+    if (abrindo) return;
+    setAbrindo(leadId);
+    const { data, error } = await supabase.rpc('conversa_iniciar', { p_lead: leadId });
+    setAbrindo(null);
+    if (!error && data) { navegar(`/conversas?c=${data}`); return; }
+    const msg = (error as { message?: string } | null)?.message || 'Não foi possível abrir a conversa.';
+    if (/telefone/i.test(msg)) {
+      toast.info('Este lead não tem telefone válido para conversar. Abrindo o perfil.');
+      navegar(`/leads/${leadId}`);
+    } else toast.error(msg);
+  };
+  return { abrir, abrindo };
+}
+
 function CelulaNome({ linha, onSalvar }: { linha: LinhaLead; onSalvar: (v: string) => void }) {
   const e = useEdicao(linha.nome, onSalvar);
+  const conversa = useAbrirConversaDoLead();
   if (e.editando) {
     return <Input ref={e.ref} value={e.rascunho} onChange={(x) => e.setRascunho(x.target.value)} onBlur={e.confirmar} onKeyDown={e.teclas}
       className="h-8 w-56" aria-label="Nome do lead" maxLength={120} />;
   }
   return (
     <div className="flex min-w-[200px] items-center gap-1">
-      <Link to={`/leads/${linha.id}`} className="truncate font-medium text-foreground hover:text-primary hover:underline">{linha.nome}</Link>
+      <button type="button" onClick={() => conversa.abrir(linha.id)} title="Abrir a conversa com o lead"
+        className="truncate text-left font-medium text-foreground hover:text-primary hover:underline">{linha.nome}</button>
+      {conversa.abrindo === linha.id && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary" aria-label="Abrindo a conversa" />}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Link to={`/leads/${linha.id}`} aria-label={`Abrir o perfil de ${linha.nome}`}
+            className="shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-primary">
+            <UserRound className="h-3.5 w-3.5" />
+          </Link>
+        </TooltipTrigger>
+        <TooltipContent>Abrir o perfil do lead</TooltipContent>
+      </Tooltip>
       {linha.telefone_chave_conflito && (
         <Tooltip>
           <TooltipTrigger asChild><span className="rounded bg-amber-100 px-1.5 text-[10px] font-semibold uppercase text-amber-800">Duplicado</span></TooltipTrigger>

@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Inbox, MessageSquarePlus, Pin, Search, X } from 'lucide-react';
+import { AlertTriangle, CheckCheck, Inbox, Loader2, MessageSquarePlus, Pin, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -88,6 +88,9 @@ export const ItemConversa = memo(function ItemConversa({ c, ativa, agora, aoAbri
 });
 
 interface Props {
+  /** "Marcar todas como lidas" (só a leitura de quem está logado). */
+  aoMarcarTodasLidas?: () => void;
+  marcandoTodas?: boolean;
   conversas: ConversaItem[];
   carregando: boolean;
   filtro: Filtro;
@@ -111,7 +114,9 @@ interface Props {
 
 export function ListaConversas({
   conversas, carregando, filtro, aoFiltrar, busca, aoBuscar, ativa, aoAbrir, aoNova, totais, erro, aoTentar, etiqueta, aoEtiqueta, numero, aoNumero, acoes,
+  aoMarcarTodasLidas, marcandoTodas,
 }: Props) {
+  const temNaoLidas = conversas.some(estaNaoLida) || (filtro !== 'nao_lidas' && !!totais?.nao_lidas);
   const agora = useAgora(20_000);
   const [texto, setTexto] = useState(busca);
   const campo = useRef<HTMLInputElement>(null);
@@ -166,10 +171,17 @@ export function ListaConversas({
           {/* Sinal de que há mais abas à direita */}
           <div className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-card to-transparent" aria-hidden />
         </div>
-        {(aoNumero || aoEtiqueta) && (
+        {(aoNumero || aoEtiqueta || aoMarcarTodasLidas) && (
           <div className="flex flex-wrap items-center gap-1.5">
             {aoNumero && <FiltroChip valor={numero ?? null} aoMudar={aoNumero} />}
             {aoEtiqueta && <FiltroEtiqueta valor={etiqueta ?? null} aoMudar={aoEtiqueta} aoGerenciar={() => acoes?.aoGerenciarEtiquetas?.()} />}
+            {aoMarcarTodasLidas && (
+              <button type="button" onClick={aoMarcarTodasLidas} disabled={marcandoTodas || !temNaoLidas}
+                title={numero ? 'Marca como lidas as conversas deste chip (só para você; o cliente não vê)' : 'Marca todas as conversas como lidas (só para você; o cliente não vê)'}
+                className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-xs font-bold text-primary transition hover:bg-mm-lilas disabled:pointer-events-none disabled:opacity-40">
+                {marcandoTodas ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCheck className="h-3.5 w-3.5" />} Marcar todas como lidas
+              </button>
+            )}
           </div>
         )}
       </div>

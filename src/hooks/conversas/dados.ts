@@ -397,6 +397,19 @@ function useMarca<A extends { id: string }>(fn: (a: A) => Promise<unknown>, otim
   });
 }
 
+/** "Marcar todas como lidas": só a leitura de quem está logado (do chip filtrado, se houver); nada vai para o WhatsApp dos clientes. */
+export function useMarcarTodasLidas() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (numero: string | null) => (await rpc('conversas_marcar_todas_lidas', { p_numero: numero })) as number,
+    onSuccess: (n) => {
+      toast.success(n === 1 ? '1 conversa marcada como lida' : n ? `${n} conversas marcadas como lidas` : 'Já estava tudo lido');
+      qc.invalidateQueries({ queryKey: cc.raiz });
+    },
+    onError: (e) => toast.error(mensagemErro(e)),
+  });
+}
+
 /** "Marcar como não lida" / "Marcar como lida": só para quem está logado; não muda nada no WhatsApp do cliente. */
 export const useMarcarNaoLida = () => useMarca(
   (a: { id: string; naoLida: boolean }) => rpc(a.naoLida ? 'conversa_marcar_nao_lida' : 'conversa_marcar_lida', { p_conversa: a.id }),

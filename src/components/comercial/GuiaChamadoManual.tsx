@@ -163,11 +163,11 @@ function Conteudo({ visitaId, fechar }: { visitaId: string; fechar: () => void }
             Lembra o <strong>cliente</strong> sozinho: 3 dias antes e na véspera (às 10h), no dia (pela manhã) e 30 min antes, sempre com o endereço do encontro.
           </Linha>
           <Linha quem="voce" icone={PhoneCall}>
-            Na véspera aparece em <strong>Hoje</strong> a tarefa <strong>Confirmar visita (D-1)</strong>: mande ao corretor o lembrete “Visita amanhã” (o cliente já recebe o dele sozinho).
+            Na véspera aparece em <strong>Hoje</strong> a tarefa <strong>Confirmar visita (D-1)</strong>: mande ao corretor o lembrete “Visita amanhã”. O cliente recebe o dele sozinho e, se responder confirmando, a tarefa fecha sozinha.
             <Button size="sm" variant="outline" className="ml-2 h-7" disabled={!m.d1_corretor} onClick={() => copiar('d1_corretor', 'corretor')}><Copy /> Copiar lembrete do corretor</Button>
           </Linha>
           <Linha quem="voce" icone={Users}>
-            No dia, o closer confirma a visita e, depois dela, registra <strong>como foi</strong> (com {primeiro}, que não tem o app). Se foi realizada, o Connect pede a avaliação ao cliente.
+            No dia, a tarefa <strong>Confirmar visita de hoje (D0)</strong> também é sua (fecha sozinha se o cliente confirmar). Depois da visita, o <strong>closer</strong> registra <strong>como foi</strong> (com {primeiro}, que não tem o app). Se foi realizada, o Connect pede a avaliação ao cliente.
           </Linha>
         </ol>
       </Etapa>

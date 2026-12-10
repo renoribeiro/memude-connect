@@ -39,7 +39,7 @@ export const MOMENTOS: { chave: Momento; titulo: string; quem: string }[] = [
   { chave: 'aceite', titulo: 'Corretor aceitou', quem: 'a SDR' },
   { chave: 'd2', titulo: 'Lembrete D-2', quem: 'a SDR' },
   { chave: 'd1', titulo: 'Lembrete D-1', quem: 'a SDR' },
-  { chave: 'd0', titulo: 'Dia da visita (D0)', quem: 'o closer' },
+  { chave: 'd0', titulo: 'Dia da visita (D0)', quem: 'a SDR' },
   { chave: 'realizada', titulo: 'Visita realizada', quem: 'o closer' },
   { chave: 'no_show', titulo: 'No-show', quem: 'o closer' },
   { chave: 'reagendada', titulo: 'Visita reagendada', quem: 'o closer' },

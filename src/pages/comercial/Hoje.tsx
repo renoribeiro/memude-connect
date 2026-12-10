@@ -26,8 +26,8 @@ type Tarefa = NonNullable<ReturnType<typeof useTarefasPendentes>['data']>[number
 const BLOCOS: { chave: string; titulo: string; tipos: string[]; icone: typeof AlarmClock; ajuda: string }[] = [
   { chave: 'atividades', titulo: 'Atividades agendadas', tipos: ['atividade', 'manual'], icone: CalendarClock, ajuda: 'Próximos passos pós-visita e lembretes de retomada' },
   { chave: 'aceite', titulo: 'Aguardando aceite do corretor', tipos: ['aceite_corretor'], icone: Handshake, ajuda: 'Sem resposta em 15 min: troque de corretor' },
-  { chave: 'conf', titulo: 'Confirmações D-2 e D-1 do dia', tipos: ['confirmacao_d2', 'confirmacao_d1'], icone: ClipboardCheck, ajuda: 'Envie o lembrete e registre a resposta' },
-  { chave: 'd0', titulo: 'Confirmações D0 do dia', tipos: ['confirmacao_d0'], icone: ClipboardCheck, ajuda: 'Até 3h antes do horário' },
+  { chave: 'conf', titulo: 'Confirmações D-2 e D-1 do dia', tipos: ['confirmacao_d2', 'confirmacao_d1'], icone: ClipboardCheck, ajuda: 'O lembrete ao cliente sai sozinho; se ele responder confirmando, fecha sozinha. Confirme o corretor.' },
+  { chave: 'd0', titulo: 'Confirmações D0 do dia', tipos: ['confirmacao_d0'], icone: ClipboardCheck, ajuda: 'Da SDR que agendou, até 3h antes. Se o cliente confirmar pelo WhatsApp, fecha sozinha.' },
   { chave: 'resultado', titulo: 'Visitas sem resultado registrado', tipos: ['registrar_resultado'], icone: Flag, ajuda: 'Até 2h depois do horário' },
   { chave: 'retorno', titulo: 'Retornos pendentes', tipos: ['retorno', 'proximo_passo'], icone: MessageSquareReply, ajuda: 'Retorno em 24h e próximo passo em 48h' },
   { chave: 'noshow', titulo: 'No-shows a remarcar', tipos: ['remarcar_no_show'], icone: PhoneOff, ajuda: 'Remarque em até 24h' },

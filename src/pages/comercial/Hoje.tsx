@@ -20,11 +20,12 @@ import { nomeCorretor } from '@/lib/comercial/nomes';
 import { AlertasHoje, NotificacoesHoje } from '@/components/comercial/NotificacoesHoje';
 import { useNotificacoes } from '@/hooks/useNotificacoes';
 import { useAlertas } from '@/hooks/conversas/dados';
+import { BotaoAgendarTarefa } from '@/components/comercial/AgendarTarefaDialog';
 
 type Tarefa = NonNullable<ReturnType<typeof useTarefasPendentes>['data']>[number];
 
 const BLOCOS: { chave: string; titulo: string; tipos: string[]; icone: typeof AlarmClock; ajuda: string }[] = [
-  { chave: 'atividades', titulo: 'Atividades agendadas', tipos: ['atividade', 'manual'], icone: CalendarClock, ajuda: 'Próximos passos pós-visita e lembretes de retomada' },
+  { chave: 'atividades', titulo: 'Atividades agendadas', tipos: ['atividade', 'manual'], icone: CalendarClock, ajuda: 'Tarefas agendadas, atividades pós-visita e lembretes de retomada' },
   { chave: 'aceite', titulo: 'Aguardando aceite do corretor', tipos: ['aceite_corretor'], icone: Handshake, ajuda: 'Sem resposta em 15 min: troque de corretor' },
   { chave: 'conf', titulo: 'Confirmações D-2 e D-1 do dia', tipos: ['confirmacao_d2', 'confirmacao_d1'], icone: ClipboardCheck, ajuda: 'O lembrete ao cliente sai sozinho; se ele responder confirmando, fecha sozinha. Confirme o corretor.' },
   { chave: 'd0', titulo: 'Confirmações D0 do dia', tipos: ['confirmacao_d0'], icone: ClipboardCheck, ajuda: 'Da SDR que agendou, até 3h antes. Se o cliente confirmar pelo WhatsApp, fecha sozinha.' },
@@ -74,6 +75,7 @@ export default function HojePage() {
             </div>
           </div>
           <div className="flex gap-2">
+            <BotaoAgendarTarefa />
             <Button variant="outline" asChild><Link to="/agenda"><CalendarDays /> Agenda</Link></Button>
             <Button asChild><Link to="/leads?novo=1"><UserPlus /> Lead</Link></Button>
           </div>

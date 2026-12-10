@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import { useAcaoVisita, useConfigComercial } from '@/hooks/comercial/dados';
-import { MOTIVOS_CANCELAMENTO, ROTULO_TAREFA } from '@/lib/comercial/constantes';
+import { ATIVIDADES_SUGERIDAS, MOTIVOS_CANCELAMENTO, ROTULO_TAREFA } from '@/lib/comercial/constantes';
 import { formatarData, formatarDataHora, hojeISO, inicioVisita, relativo } from '@/lib/comercial/datas';
 import { SeletorCorretor, type CorretorEscolhido } from './SeletorCorretor';
 import { ComoFoiVisitaEquipe } from './ComoFoiVisitaEquipe';
@@ -38,8 +38,6 @@ type Tarefa = {
   observacao: string | null; titulo?: string | null; dono_id?: string | null;
 };
 
-// Atividades mais comuns depois da visita (um clique preenche a atividade, que é opcional)
-const ATIVIDADES_SUGERIDAS = ['Ligar para o cliente', 'Enviar simulação', 'Enviar proposta', 'Mandar mensagem no WhatsApp', 'Agendar nova visita', 'Cobrar documentação'];
 
 const nome = (c?: Convite | null) => [c?.corretores?.profiles?.first_name, c?.corretores?.profiles?.last_name].filter(Boolean).join(' ') || 'corretor';
 

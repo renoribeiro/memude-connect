@@ -27,6 +27,7 @@ import { AvatarContato, EtapaBadge, RotuloIA, Temperatura } from './pecas';
 import { TransferirDialog } from './TransferirDialog';
 import { EtiquetasDaConversa } from './Etiquetas';
 import { VincularLead } from './VincularLead';
+import { BotaoAgendarTarefa } from '@/components/comercial/AgendarTarefaDialog';
 
 const ICONE: Record<string, typeof Sparkles> = { crm: ClipboardList, etapa: MoveRight, lembrete: AlarmClock, empreendimento: Building2, resposta: Sparkles };
 const ROTULO_CAMPO: Record<string, string> = {
@@ -240,6 +241,9 @@ export function PainelCliente({ conversaId, equipe, aoGerenciarEtiquetas }: {
           <Button variant="outline" size="sm" className="h-10" onClick={() => setAgendando(true)}>
             <CalendarPlus className="h-4 w-4" /> Agendar visita
           </Button>
+        )}
+        {equipe && !(conv as { anotacoes?: boolean }).anotacoes && (
+          <BotaoAgendarTarefa size="sm" className="h-10" conversaId={conversaId} lead={lead ? { id: lead.id, nome: lead.nome } : null} />
         )}
         <Button variant="outline" size="sm" className="h-10" disabled={arquivar.isPending}
           onClick={() => arquivar.mutate({ id: conversaId, arquivar: !conv.arquivada })}>

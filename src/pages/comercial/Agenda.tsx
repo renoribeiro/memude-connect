@@ -17,6 +17,7 @@ import { useAbrirVisita } from '@/hooks/comercial/useAbrirVisita';
 import { ReagendarDialog } from '@/components/comercial/AcoesVisita';
 import { ComboboxBusca } from '@/components/comercial/ui';
 import { nomeCorretor } from '@/lib/comercial/nomes';
+import { BotaoAgendarTarefa } from '@/components/comercial/AgendarTarefaDialog';
 
 type Visao = 'dia' | 'semana' | 'mes';
 type Item = NonNullable<ReturnType<typeof useVisitasPeriodo>['data']>[number];
@@ -183,6 +184,7 @@ export default function AgendaPage() {
             {isFetching && <span className="h-2 w-2 animate-pulse rounded-full bg-primary" aria-label="Atualizando" />}
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <BotaoAgendarTarefa dataInicial={ref} />
             <div role="tablist" aria-label="Visão" className="flex rounded-lg bg-muted p-1">
               {(['dia', 'semana', 'mes'] as Visao[]).map((v) => (
                 <button key={v} role="tab" type="button" aria-selected={visao === v} onClick={() => setVisao(v)}
@@ -215,7 +217,7 @@ export default function AgendaPage() {
                       </label>
                     ))}
                   </div></fieldset>
-                <label className="flex items-center gap-2 text-sm"><Checkbox checked={mostrarAtividades} onCheckedChange={(c) => setMostrarAtividades(!!c)} /> Mostrar atividades (próximos passos e lembretes)</label>
+                <label className="flex items-center gap-2 text-sm"><Checkbox checked={mostrarAtividades} onCheckedChange={(c) => setMostrarAtividades(!!c)} /> Mostrar tarefas (agendadas, pós-visita e lembretes)</label>
                 <label className="flex items-center gap-2 text-sm"><Checkbox checked={mostrarEncerradas} onCheckedChange={(c) => setMostrarEncerradas(!!c)} /> Mostrar canceladas e reagendadas</label>
                 {nFiltros > 0 && <Button variant="ghost" size="sm" className="w-full" onClick={() => setFiltros({ corretor: null, empreendimento: null, responsavel: null, status: [] })}>Limpar filtros</Button>}
               </PopoverContent>
@@ -225,7 +227,7 @@ export default function AgendaPage() {
 
         <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
           {STATUS_VISITA.map((s) => <span key={s} className="inline-flex items-center gap-1.5"><span className={cn('h-2.5 w-2.5 rounded-sm', COR_STATUS_VISITA[s].ponto)} />{ROTULO_STATUS_VISITA[s]}</span>)}
-          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-dashed border-primary bg-primary/10" />Atividade (próximo passo)</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm border border-dashed border-primary bg-primary/10" />Tarefa agendada</span>
           <span className="ml-auto hidden md:inline">Arraste uma visita para outro horário para reagendar.</span>
         </div>
 

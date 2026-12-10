@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AlertTriangle, ClipboardList, Loader2, RefreshCw, SendHorizontal } from 'lucide-react';
+import { AlertTriangle, ClipboardList, Loader2, RefreshCw, RotateCcw, Save, SendHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -10,7 +10,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { ComboboxBusca } from '@/components/comercial/ui';
 import { useAuth } from '@/hooks/useAuth';
 import { useConversa, useEnviarMensagem } from '@/hooks/conversas/dados';
-import { useEmpreendimentosAtivos, useGerarKitDeNovo, useKitRecepcao } from '@/hooks/conversas/recepcao';
+import { useEmpreendimentosAtivos, useGerarKitDeNovo, useKitRecepcao, useSalvarTextoRecepcao, useTextosRecepcao, type TextoSalvo } from '@/hooks/conversas/recepcao';
+import { useEquipe } from '@/hooks/comercial/dados';
 import { mensagemErro } from '@/lib/conversas/servidor';
 import { aplicarNome, MARCADOR_NOME } from '../../../supabase/functions/_shared/recepcao-kit';
 
@@ -18,6 +19,8 @@ import { aplicarNome, MARCADOR_NOME } from '../../../supabase/functions/_shared/
  * Kit de recepção (só a equipe): as mensagens padrão de primeiro atendimento do empreendimento, lidas do site
  * memude.com.br. Cada uma pode ser editada, posta na caixa de texto ("Usar") ou enviada em sequência ("Enviar as 4"),
  * pelo mesmo caminho de envio de uma mensagem digitada (assinatura e limites valem igual).
+ * "Salvar como padrão" guarda o texto editado (por empreendimento; qualificação e MCMV valem para todos):
+ * ele passa a vir no lugar do texto do site até alguém tocar em "Voltar ao texto do site".
  */
 export function KitRecepcao({ conversaId, aoUsar }: { conversaId: string; aoUsar: (texto: string) => void }) {
   const [aberto, setAberto] = useState(false);
@@ -51,13 +54,39 @@ function JanelaKit({ conversaId, aoFechar, aoUsar }: { conversaId: string; aoFec
   const [textos, setTextos] = useState<Record<string, string>>({});
   const [incluirOpcional, setIncluirOpcional] = useState(false);
   const [enviando, setEnviando] = useState<{ atual: number; total: number } | null>(null);
+  const { data: salvos = [], isSuccess: salvosOk, isError: salvosErro } = useTextosRecepcao(empreendimentoId);
+  const salvar = useSalvarTextoRecepcao();
+  const { data: equipe = [] } = useEquipe();
+
+  // Padrão de cada mensagem: o texto salvo pela equipe (do empreendimento ou de todos) ou, sem ele, o do site
+  const salvoDe = (id: string): TextoSalvo | undefined =>
+    salvos.find((s) => s.mensagem === id && s.empreendimento_id === empreendimentoId) ?? salvos.find((s) => s.mensagem === id && s.empreendimento_id == null);
+  const comNome = (t: string) => (nomeUsuario ? aplicarNome(t, nomeUsuario) : t);
+  // Ao salvar, o nome de quem está logado volta a ser o marcador (cada um envia com o próprio nome)
+  const paraModelo = (t: string) => (nomeUsuario ? t.split(nomeUsuario).join(MARCADOR_NOME) : t).trim();
 
   // Textos editáveis: recomeçam a cada kit novo (mensagem 1 com o nome de quem está logado)
   useEffect(() => {
-    if (!kit) return;
-    setTextos(Object.fromEntries(kit.mensagens.map((m) => [m.id, nomeUsuario ? aplicarNome(m.texto, nomeUsuario) : m.texto])));
+    if (!kit || !(salvosOk || salvosErro)) return;
+    setTextos(Object.fromEntries(kit.mensagens.map((m) => [m.id, comNome(salvoDe(m.id)?.texto ?? m.texto)])));
     setIncluirOpcional(false);
-  }, [kit, nomeUsuario]);
+  }, [kit, nomeUsuario, salvosOk, salvosErro]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const nomeDe = (id: string | null) => equipe.find((u) => u.user_id === id)?.nome?.split(' ')[0];
+  const dataCurta = (iso: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza', day: '2-digit', month: '2-digit' }).format(new Date(iso));
+  const padrao = (m: { id: string; texto: string }) => {
+    const s = salvoDe(m.id);
+    const todos = m.id === 'qualificacao' || m.id === 'mcmv';
+    const atual = textos[m.id] ?? '';
+    return {
+      salvo: s ? `Texto salvo pela equipe${nomeDe(s.editado_por) ? ` (${nomeDe(s.editado_por)}, ${dataCurta(s.editado_em)})` : ''}${s.empreendimento_id == null ? ' · vale para todos' : ''}` : null,
+      mudou: !!atual.trim() && paraModelo(atual) !== (s?.texto ?? m.texto).trim(),
+      ajuda: todos ? 'Salva para todos os empreendimentos' : 'Salva para este empreendimento',
+      aoSalvar: () => empreendimentoId && salvar.mutate({ empreendimentoId, mensagem: m.id, texto: paraModelo(atual) }),
+      aoRestaurar: s ? () => empreendimentoId && salvar.mutate({ empreendimentoId, mensagem: m.id, texto: null },
+        { onSuccess: () => setTextos((a) => ({ ...a, [m.id]: comNome(m.texto) })) }) : undefined,
+    };
+  };
 
   const fixas = kit?.mensagens.filter((m) => !m.opcional) ?? [];
   const opcional = kit?.mensagens.find((m) => m.opcional) ?? null;
@@ -92,7 +121,7 @@ function JanelaKit({ conversaId, aoFechar, aoUsar }: { conversaId: string; aoFec
       <DialogContent className="tema-memude flex max-h-[92dvh] max-w-2xl flex-col gap-3 overflow-hidden p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle>Kit de recepção</DialogTitle>
-          <DialogDescription>Mensagens de boas-vindas com os dados do site memude.com.br. Revise e edite antes de enviar.</DialogDescription>
+          <DialogDescription>Mensagens de boas-vindas com os dados do site memude.com.br. Revise e edite antes de enviar. Para mudar o texto de vez, edite e toque em <strong>Salvar como padrão</strong>.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-1.5">
@@ -132,11 +161,11 @@ function JanelaKit({ conversaId, aoFechar, aoUsar }: { conversaId: string; aoFec
                 </div>
               )}
               {fixas.map((m, i) => (
-                <CartaoMensagem key={m.id} rotulo={`${numero(i)} · ${m.titulo}`} texto={textos[m.id] ?? ''} ocupado={ocupado}
+                <CartaoMensagem key={m.id} rotulo={`${numero(i)} · ${m.titulo}`} texto={textos[m.id] ?? ''} ocupado={ocupado} padrao={padrao(m)} salvando={salvar.isPending}
                   aoMudar={(t) => setTextos((a) => ({ ...a, [m.id]: t }))} aoUsar={() => aoUsar(textos[m.id] ?? '')} />
               ))}
               {opcional && (
-                <CartaoMensagem rotulo={`${numero(fixas.length)} · ${opcional.titulo} (opcional)`} texto={textos[opcional.id] ?? ''} ocupado={ocupado}
+                <CartaoMensagem rotulo={`${numero(fixas.length)} · ${opcional.titulo} (opcional)`} texto={textos[opcional.id] ?? ''} ocupado={ocupado} padrao={padrao(opcional)} salvando={salvar.isPending}
                   aoMudar={(t) => setTextos((a) => ({ ...a, [opcional.id]: t }))} aoUsar={() => aoUsar(textos[opcional.id] ?? '')}
                   extra={(
                     <label className="flex cursor-pointer items-center gap-2 text-[13px] font-semibold">
@@ -176,8 +205,11 @@ function JanelaKit({ conversaId, aoFechar, aoUsar }: { conversaId: string; aoFec
   );
 }
 
-function CartaoMensagem({ rotulo, texto, ocupado, aoMudar, aoUsar, extra }: {
+type Padrao = { salvo: string | null; mudou: boolean; ajuda: string; aoSalvar: () => void; aoRestaurar?: () => void };
+
+function CartaoMensagem({ rotulo, texto, ocupado, aoMudar, aoUsar, extra, padrao, salvando }: {
   rotulo: string; texto: string; ocupado: boolean; aoMudar: (t: string) => void; aoUsar: () => void; extra?: ReactNode;
+  padrao?: Padrao; salvando?: boolean;
 }) {
   const id = `kit-${rotulo.replace(/\W+/g, '-')}`;
   return (
@@ -189,6 +221,24 @@ function CartaoMensagem({ rotulo, texto, ocupado, aoMudar, aoUsar, extra }: {
       <Textarea id={id} value={texto} onChange={(e) => aoMudar(e.target.value)} disabled={ocupado} maxLength={4000}
         rows={Math.min(10, Math.max(2, Math.ceil(texto.length / 70) + (texto.match(/\n/g)?.length ?? 0)))}
         className="resize-y rounded-xl bg-mm-lilas/40 text-[15px] leading-snug" />
+      {padrao && (padrao.salvo || padrao.mudou) && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
+          {padrao.salvo && <span className="rounded-full bg-mm-lilas px-2 py-0.5 font-semibold text-primary">{padrao.salvo}</span>}
+          <span className="ml-auto flex flex-wrap gap-1.5">
+            {padrao.aoRestaurar && (
+              <Button variant="ghost" className="h-8 px-2.5 text-[12px]" disabled={ocupado || salvando} onClick={padrao.aoRestaurar}>
+                <RotateCcw className="h-3.5 w-3.5" /> Voltar ao texto do site
+              </Button>
+            )}
+            {padrao.mudou && (
+              <Button variant="contorno" className="h-8 px-3 text-[12px]" disabled={ocupado || salvando} onClick={padrao.aoSalvar} title={padrao.ajuda}>
+                {salvando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />} Salvar como padrão
+              </Button>
+            )}
+          </span>
+          {padrao.mudou && <span className="w-full text-right text-[11px] text-muted-foreground">{padrao.ajuda}. Sem salvar, a edição vale só para este envio.</span>}
+        </div>
+      )}
       {extra && <div className="mt-2">{extra}</div>}
     </div>
   );

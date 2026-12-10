@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Building2, CalendarClock, ExternalLink, History, Loader2, MapPin, MessageCircle, MoreHorizontal, Pencil, User, Video, XCircle,
+  Building2, CalendarClock, CalendarPlus, ExternalLink, History, Loader2, MapPin, MessageCircle, MoreHorizontal, Pencil, User, Video, XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -23,6 +23,7 @@ import { formatarData, formatarDataHora, formatarDiaSemana, formatarHora } from 
 import { linkEmpreendimento, momentosLiberados } from '@/lib/comercial/mensagens';
 import { telefoneCanonico } from '@/lib/comercial/telefone';
 import { AcoesVisita, CancelarDialog, ReagendarDialog } from './AcoesVisita';
+import { AgendarTarefaDialog } from './AgendarTarefaDialog';
 import { MensagensVisita } from './MensagensVisita';
 import { SalaOnlineVisita } from './SalaOnlineVisita';
 import { PerfilCliente } from './PerfilCliente';
@@ -55,6 +56,7 @@ function ConteudoVisita({ id }: { id: string }) {
   const [reagendar, setReagendar] = useState(false);
   const [cancelar, setCancelar] = useState(false);
   const [editarLocal, setEditarLocal] = useState(false);
+  const [tarefa, setTarefa] = useState(false);
 
   const nomes = useMemo(() => new Map(equipe.map((u) => [u.user_id, u.nome])), [equipe]);
 
@@ -106,17 +108,20 @@ function ConteudoVisita({ id }: { id: string }) {
               )}
             </SheetDescription>
           </div>
-          {ativa && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="Mais ações"><MoreHorizontal /></Button></DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setReagendar(true)}><CalendarClock /> Reagendar</DropdownMenuItem>
-                {v.status !== 'no_show' && <DropdownMenuItem onSelect={() => setEditarLocal(true)}><Pencil /> Corrigir local / perfil</DropdownMenuItem>}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setCancelar(true)}><XCircle /> Cancelar visita</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="Mais ações"><MoreHorizontal /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setTarefa(true)}><CalendarPlus /> Agendar tarefa</DropdownMenuItem>
+              {ativa && (
+                <>
+                  <DropdownMenuItem onSelect={() => setReagendar(true)}><CalendarClock /> Reagendar</DropdownMenuItem>
+                  {v.status !== 'no_show' && <DropdownMenuItem onSelect={() => setEditarLocal(true)}><Pencil /> Corrigir local / perfil</DropdownMenuItem>}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setCancelar(true)}><XCircle /> Cancelar visita</DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
@@ -196,6 +201,7 @@ function ConteudoVisita({ id }: { id: string }) {
 
       <ReagendarDialog aberto={reagendar} onOpenChange={setReagendar} visita={v as never} onReagendada={(novo) => abrir(novo)} />
       <CancelarDialog aberto={cancelar} onOpenChange={setCancelar} visitaId={v.id} />
+      <AgendarTarefaDialog aberto={tarefa} onOpenChange={setTarefa} visitaId={v.id} lead={lead ? { id: lead.id, nome: lead.nome } : null} />
       <EditarLocalDialog aberto={editarLocal} onOpenChange={setEditarLocal} visita={v} />
     </>
   );

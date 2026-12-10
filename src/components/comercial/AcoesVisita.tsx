@@ -38,7 +38,7 @@ type Tarefa = {
   observacao: string | null; titulo?: string | null; dono_id?: string | null;
 };
 
-// Atividades mais comuns depois da visita (um clique preenche o próximo passo)
+// Atividades mais comuns depois da visita (um clique preenche a atividade, que é opcional)
 const ATIVIDADES_SUGERIDAS = ['Ligar para o cliente', 'Enviar simulação', 'Enviar proposta', 'Mandar mensagem no WhatsApp', 'Agendar nova visita', 'Cobrar documentação'];
 
 const nome = (c?: Convite | null) => [c?.corretores?.profiles?.first_name, c?.corretores?.profiles?.last_name].filter(Boolean).join(' ') || 'corretor';
@@ -261,24 +261,24 @@ function RetornoPosVisita({ visita, tarefas, manual, corretorNome }: { visita: V
   const [dataPasso, setDataPasso] = useState('');
   const [horaPasso, setHoraPasso] = useState('');
   const pendRetorno = tarefas.find((t) => t.tipo === 'retorno' && t.status === 'pendente');
-  const pendProximo = tarefas.find((t) => t.tipo === 'proximo_passo' && t.status === 'pendente');
   const atividades = tarefas.filter((t) => t.tipo === 'atividade' && t.status !== 'cancelada')
     .sort((a, b) => b.disponivel_em.localeCompare(a.disponivel_em));
   const temAtividade = atividades.length > 0;
 
-  // Próximo passo = atividade com data e horário (vai para a Agenda). Obrigatório se ainda não houver uma.
+  // Feedback da visita: obrigatório. Atividade (com data e horário, vai para a Agenda): opcional.
   const preencheuPasso = !!(atividade.trim() || dataPasso || horaPasso);
   const quando = dataPasso && horaPasso ? new Date(`${dataPasso}T${horaPasso}:00-03:00`) : null;
   const passoValido = !!(atividade.trim().length >= 3 && quando && quando.getTime() > Date.now() - 5 * 60000);
-  const precisaPasso = !temAtividade || preencheuPasso;
+  const feedbackOk = contouNoApp || feedback.trim().length >= 3;
   const mudouRetorno = !contouNoApp && feedback !== (visita.feedback_corretor ?? '');
-  const podeSalvar = (precisaPasso ? passoValido : mudouRetorno) && !acao.isPending;
-  const aviso = precisaPasso && !passoValido
-    ? (!atividade.trim() ? 'Descreva a atividade do próximo passo.' : !dataPasso || !horaPasso ? 'Escolha a data e o horário da atividade.' : 'Escolha uma data e horário no futuro.')
+  const podeSalvar = feedbackOk && (!preencheuPasso || passoValido) && (mudouRetorno || passoValido) && !acao.isPending;
+  const avisoPasso = preencheuPasso && !passoValido
+    ? (!atividade.trim() ? 'Descreva a atividade.' : !dataPasso || !horaPasso ? 'Escolha a data e o horário da atividade.' : 'Escolha uma data e horário no futuro.')
     : null;
+  const aviso = !feedbackOk ? 'Escreva o feedback da visita (obrigatório).' : avisoPasso;
 
   return (
-    <Cartao tom={pendRetorno || pendProximo ? 'alerta' : 'sucesso'} icone={CheckCircle2} titulo="Retorno pós-visita">
+    <Cartao tom={pendRetorno ? 'alerta' : 'sucesso'} icone={CheckCircle2} titulo="Retorno pós-visita">
       {contouNoApp ? (
         <div className="rounded-lg border border-primary/25 bg-primary/[0.04] px-3 py-2.5 text-sm">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{manual ? 'Retorno do corretor (registrado pela equipe)' : 'Retorno do corretor (pelo app)'}</p>
@@ -289,7 +289,7 @@ function RetornoPosVisita({ visita, tarefas, manual, corretorNome }: { visita: V
       ) : (
         <>
           <div className="flex flex-wrap gap-2 text-xs">
-            <Pendencia ok={!pendRetorno} rotulo="Retorno do corretor" prazo={pendRetorno?.vence_em} />
+            <Pendencia ok={!pendRetorno} rotulo="Feedback da visita" prazo={pendRetorno?.vence_em} />
           </div>
           {manual ? (
             <>
@@ -300,17 +300,13 @@ function RetornoPosVisita({ visita, tarefas, manual, corretorNome }: { visita: V
           ) : (
             <p className="text-xs text-muted-foreground">O corretor ainda não contou pelo app (o app dele pede o retorno). Se ele contou por WhatsApp ou ligação, anote abaixo.</p>
           )}
-          <div className="grid gap-1.5"><Label htmlFor="rv-fb">Retorno do corretor</Label>
+          <div className="grid gap-1.5"><Label htmlFor="rv-fb">Feedback da visita <span className="text-xs font-normal text-rose-600">(obrigatório)</span></Label>
             <Textarea id="rv-fb" rows={3} maxLength={4000} value={feedback} onChange={(e) => setFeedback(e.target.value)} placeholder="Como foi a visita: interesse, objeções, condições" /></div>
         </>
       )}
-      <div className="flex flex-wrap gap-2 text-xs">
-        <Pendencia ok={!pendProximo} rotulo="Próximo passo" prazo={pendProximo?.vence_em} />
-      </div>
-
       <fieldset className="space-y-2.5 rounded-lg border border-primary/25 bg-primary/[0.03] p-3">
         <legend className="flex items-center gap-1.5 px-1 text-sm font-semibold">
-          <CalendarClock className="h-4 w-4 text-primary" /> Próximo passo {!temAtividade && <span className="text-xs font-normal text-rose-600">(obrigatório)</span>}
+          <CalendarClock className="h-4 w-4 text-primary" /> Atividade <span className="text-xs font-normal text-muted-foreground">(opcional)</span>
         </legend>
         {temAtividade && (
           <ul className="space-y-1.5">
@@ -324,7 +320,7 @@ function RetornoPosVisita({ visita, tarefas, manual, corretorNome }: { visita: V
           </ul>
         )}
         <p className="text-xs text-muted-foreground">
-          {temAtividade ? 'Para agendar outra atividade, preencha abaixo.' : 'Toda visita realizada termina com uma atividade agendada. Ela entra na Agenda e na tela Hoje.'}
+          {temAtividade ? 'Para agendar outra atividade, preencha abaixo.' : 'Se quiser, agende uma atividade (ligar, enviar simulação…). Ela entra na Agenda e na tela Hoje.'}
         </p>
         <div className="flex flex-wrap gap-1.5">
           {ATIVIDADES_SUGERIDAS.map((a) => (
@@ -340,7 +336,7 @@ function RetornoPosVisita({ visita, tarefas, manual, corretorNome }: { visita: V
           <div className="grid gap-1.5"><Label htmlFor="rv-ph">Horário</Label>
             <Input id="rv-ph" type="time" step={900} value={horaPasso} onChange={(e) => setHoraPasso(e.target.value)} /></div>
         </div>
-        {aviso && preencheuPasso && <p className="text-xs font-medium text-rose-600">{aviso}</p>}
+        {avisoPasso && <p className="text-xs font-medium text-rose-600">{avisoPasso}</p>}
       </fieldset>
 
       <Button disabled={!podeSalvar} title={aviso ?? undefined} onClick={() => acao.mutate({
@@ -352,11 +348,11 @@ function RetornoPosVisita({ visita, tarefas, manual, corretorNome }: { visita: V
             ...(passoValido && quando ? { proximo_passo: atividade.trim(), proximo_passo_em: quando.toISOString() } : {}),
           },
         },
-        sucesso: passoValido ? 'Retorno salvo · próximo passo na agenda' : 'Retorno salvo',
+        sucesso: passoValido ? 'Feedback salvo · atividade na agenda' : 'Feedback salvo',
       }, { onSuccess: () => { setAtividade(''); setDataPasso(''); setHoraPasso(''); } })}>
         {acao.isPending && <Loader2 className="animate-spin" />} Salvar retorno
       </Button>
-      {!temAtividade && !preencheuPasso && <p className="-mt-1 text-center text-xs text-muted-foreground">Agende o próximo passo para salvar.</p>}
+      {!feedbackOk && <p className="-mt-1 text-center text-xs text-muted-foreground">Escreva o feedback da visita para salvar.</p>}
     </Cartao>
   );
 }

@@ -22,7 +22,7 @@ export type Visita = {
   corretor_id: string | null; avaliacao_lead: number | null; comentarios_lead: string | null; feedback_corretor: string | null;
   proximo_passo: string | null; data_venda: string | null; tentativas_remarcar: number; ultima_tentativa_remarcar: string | null;
   no_show_em: string | null; escalada_em: string | null; motivo_cancelamento: string | null; updated_at: string | null;
-  resultado_cliente?: string | null;
+  resultado_cliente?: string | null; criado_por?: string | null;
 };
 
 const RESULTADO_CORRETOR: Record<string, { rotulo: string; texto: string }> = {
@@ -35,7 +35,7 @@ const RESULTADO_CORRETOR: Record<string, { rotulo: string; texto: string }> = {
 type Convite = { id: string; corretor_id: string; enviado_em: string; resposta: string | null; automatico?: boolean; canal?: string; corretores?: { profiles?: { first_name?: string | null; last_name?: string | null } | null } | null };
 type Tarefa = {
   id: string; tipo: string; status: string; vence_em: string; disponivel_em: string; concluida_em: string | null;
-  observacao: string | null; titulo?: string | null;
+  observacao: string | null; titulo?: string | null; dono_id?: string | null;
 };
 
 // Atividades mais comuns depois da visita (um clique preenche o próximo passo)
@@ -214,7 +214,10 @@ export function AcoesVisita({ visita, convites, tarefas, onMensagens, manual = f
     const pode = !visita.escalada_em && (
       visita.tentativas_remarcar >= (cfg?.escalar_tentativas ?? 2)
       || agora >= new Date(visita.no_show_em ?? visita.updated_at ?? agora).getTime() + (cfg?.escalar_horas ?? 72) * 3600000);
-    return <NoShow visita={visita} podeEscalar={pode} />;
+    // No-show volta para a SDR que agendou; escalar só faz sentido se a tarefa ficou com outra pessoa (ex.: closer)
+    const remarcar = tarefas.find((t) => t.tipo === 'remarcar_no_show' && t.status === 'pendente');
+    const comSdr = !!remarcar && !!visita.criado_por && remarcar.dono_id === visita.criado_por;
+    return <NoShow visita={visita} podeEscalar={pode} comSdr={comSdr} />;
   }
 
   if (visita.status === 'cancelada') {
@@ -369,7 +372,7 @@ function Pendencia({ ok, rotulo, prazo }: { ok: boolean; rotulo: string; prazo?:
   );
 }
 
-function NoShow({ visita, podeEscalar }: { visita: Visita; podeEscalar: boolean }) {
+function NoShow({ visita, podeEscalar, comSdr }: { visita: Visita; podeEscalar: boolean; comSdr: boolean }) {
   const acao = useAcaoVisita();
   const [obs, setObs] = useState('');
   return (
@@ -388,12 +391,16 @@ function NoShow({ visita, podeEscalar }: { visita: Visita; podeEscalar: boolean 
               rpc: 'visita_tentativa_remarcar', args: { p_visita_id: visita.id, p_observacao: obs || null }, sucesso: 'Tentativa registrada',
             }, { onSuccess: () => setObs('') })}>Registrar tentativa</Button>
           </div>
+          {comSdr ? (
+            <p className="text-xs text-muted-foreground">Está com a SDR que agendou: ela remarca com o cliente e o corretor.</p>
+          ) : (<>
           <Button variant="destructive" className="w-full" disabled={!podeEscalar || acao.isPending}
             title={podeEscalar ? undefined : 'Liberado após 2 tentativas ou 72h do no-show'}
             onClick={() => acao.mutate({ rpc: 'visita_escalar', args: { p_visita_id: visita.id, p_observacao: obs || null }, sucesso: 'Escalada para a SDR que agendou' })}>
             <Flag /> Escalar para a SDR que agendou
           </Button>
           {!podeEscalar && <p className="text-center text-xs text-muted-foreground">Liberado após 2 tentativas ou 72h do no-show.</p>}
+          </>)}
         </>
       )}
     </Cartao>

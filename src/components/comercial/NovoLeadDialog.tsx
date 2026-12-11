@@ -170,15 +170,12 @@ export function NovoLeadDialog({ aberto, onOpenChange }: Props) {
               </div>
             </div>
 
+            {/* Quem cadastra é o responsável pelo lead (regra do banco); para passar a outra pessoa, edite depois na ficha */}
             <div className="grid gap-1.5">
               <Label>Responsável</Label>
-              <Select value={form.responsavel || 'nenhum'} onValueChange={(v) => set('responsavel', v === 'nenhum' ? '' : v)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="nenhum">Sem responsável</SelectItem>
-                  {responsaveis.map((r) => <SelectItem key={r.user_id} value={r.user_id}>{r.nome}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                {equipe.find((u) => u.user_id === user?.id)?.nome ?? 'Você'} <span className="text-muted-foreground">(quem cadastra)</span>
+              </p>
             </div>
 
             <div className="grid gap-1.5">

@@ -7,9 +7,10 @@ import { autorizar, ErroHttp, json, lerJson, preflight, responderErro } from '..
 import { evolution } from '../_shared/conversas.ts';
 import { dadosDaPlanilha, dadosDoCore, diaISO, resumoDoDia } from './dados.ts';
 import { boletimDiario, relatorioSemanal, resumoDiarioWhatsapp } from './modelos.ts';
+import { AVISOS, textoMeta, textoParados, textoRemarcar, type Aviso, type Meta, type Parado, type Remarcar } from './avisos.ts';
 
 type Acao = 'enviar' | 'previa' | 'teste' | 'diagnostico' | 'enviar_dia';
-interface Corpo { relatorio?: string; acao?: Acao; canal?: 'email' | 'whatsapp'; dia?: string }
+interface Corpo { relatorio?: string; acao?: Acao; canal?: 'email' | 'whatsapp'; dia?: string; aviso?: Aviso }
 interface Config {
   id: 'diario' | 'semanal'; ativo: boolean; dias_semana: number[]; destinatarios: string[];
   enviar_email: boolean; enviar_whatsapp: boolean; whatsapp_destino: string | null; evolution_instance_id: string | null;
@@ -151,6 +152,61 @@ async function enviar(db: SupabaseClient, cfg: Config, userId: string | null) {
   return { referencia: rel.referencia, resumo: rel.resumo, canais: resultado };
 }
 
+// ===== Avisos do grupo (lead parado, visitas a remarcar, meta do mês) =====
+async function montarAviso(db: SupabaseClient, aviso: Aviso): Promise<{ texto: string | null; itens: number; cards: string[] }> {
+  if (aviso === 'parados') {
+    const [{ data, error }, { data: f1 }] = await Promise.all([
+      db.rpc('aviso_leads_parados'),
+      db.from('fase1_config').select('dias_lead_parado').eq('id', true).maybeSingle(),
+    ]);
+    if (error) throw error;
+    const itens = (data ?? []) as Parado[];
+    return { texto: textoParados(itens, f1?.dias_lead_parado ?? 7), itens: itens.length, cards: itens.map((i) => i.crm_lead_id) };
+  }
+  if (aviso === 'remarcar') {
+    const { data, error } = await db.rpc('aviso_remarcar');
+    if (error) throw error;
+    const itens = (data ?? []) as Remarcar[];
+    return { texto: textoRemarcar(itens), itens: itens.length, cards: [] };
+  }
+  const { data, error } = await db.rpc('aviso_meta_visitas');
+  if (error) throw error;
+  return { texto: textoMeta(data as Meta), itens: 1, cards: [] };
+}
+
+/** Envia um aviso ao grupo do resumo diário. Uma vez por dia por aviso; lista vazia não manda nada. */
+async function tratarAviso(db: SupabaseClient, aviso: Aviso, acao: Acao, interno: boolean) {
+  if (!AVISOS.includes(aviso)) throw new ErroHttp(400, 'Aviso inválido');
+  const m = await montarAviso(db, aviso);
+  if (acao === 'previa') return { aviso, itens: m.itens, whatsapp: m.texto };
+  if (acao !== 'enviar') throw new ErroHttp(400, 'Ação inválida para aviso');
+  const { data: cfg, error } = await db.from('relatorios_automaticos').select('*').eq('id', 'diario').single();
+  if (error || !cfg) throw new ErroHttp(404, 'Grupo do resumo diário não configurado');
+  const config = cfg as Config;
+  if (interno && (!config.ativo || !config.enviar_whatsapp)) return { aviso, ignorado: 'WhatsApp do resumo diário desligado' };
+  const referencia = diaISO(0);
+  if (!m.texto) {
+    await db.from('avisos_grupo_envios').insert({ aviso, referencia, status: 'vazio', itens: 0 });
+    return { aviso, enviado: false, motivo: 'nada a avisar hoje' };
+  }
+  const { data: reserva, error: eRes } = await db.from('avisos_grupo_envios')
+    .insert({ aviso, referencia, status: 'enviado', itens: m.itens }).select('id').single();
+  if (eRes?.code === '23505') return { aviso, enviado: false, motivo: 'já enviado hoje' };
+  if (eRes) throw eRes;
+  try {
+    await enviarWhatsapp(db, config, m.texto);
+  } catch (e) {
+    await db.from('avisos_grupo_envios').update({ status: 'erro', erro: curto(e) }).eq('id', reserva.id);
+    throw new ErroHttp(502, curto(e));
+  }
+  // Lead parado: marca o aviso (o próximo só sai depois de mais N dias sem nota nem mudança de etapa)
+  if (aviso === 'parados' && m.cards.length) {
+    const { error: eReg } = await db.rpc('aviso_leads_parados_registrar', { p_cards: m.cards });
+    if (eReg) console.error('Falha ao registrar aviso de lead parado:', eReg.message);
+  }
+  return { aviso, enviado: true, itens: m.itens };
+}
+
 async function diagnostico(db: SupabaseClient) {
   const chave = await chaveResend(db);
   const out: Record<string, unknown> = { resend_configurado: !!chave };
@@ -190,6 +246,7 @@ Deno.serve(async (req) => {
     const db = acesso.servico;
 
     if (acao === 'diagnostico') return json(req, await diagnostico(db));
+    if (corpo.aviso) return json(req, await tratarAviso(db, corpo.aviso, acao, acesso.interno));
 
     if (corpo.relatorio !== 'diario' && corpo.relatorio !== 'semanal') throw new ErroHttp(400, 'Relatório inválido');
     const { data: cfg, error } = await db.from('relatorios_automaticos').select('*').eq('id', corpo.relatorio).single();

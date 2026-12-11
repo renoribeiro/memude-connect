@@ -248,6 +248,9 @@ export function resumoDiarioWhatsapp(r: ResumoDia): string {
   const ordenar = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const status = ordenar(contar(r.leads, (l) => rotuloStatus(l.status)));
   const fontes = ordenar(contar(r.leads, (l) => l.fonte || 'Sem fonte'));
+  // Responsável pelo cadastro: quem cadastrou o lead (é também o responsável por ele); sem cadastro = entrada automática
+  const cadastros = ordenar(contar(r.leads.filter((l) => l.cadastro), (l) => l.cadastro!));
+  const automaticos = r.leads.filter((l) => !l.cadastro).length;
   const visitas = r.visitas.map((v, i) => {
     const partes = [
       v.cliente.trim() || 'Cliente',
@@ -265,7 +268,9 @@ export function resumoDiarioWhatsapp(r: ResumoDia): string {
     '',
     `📥 *Leads que chegaram: ${r.leads.length}*`,
     ...(r.leads.length
-      ? ['_Por status:_', ...status.map(([k, n]) => `• ${k}: ${n}`), '_Por fonte:_', ...fontes.map(([k, n]) => `• ${k}: ${n}`)]
+      ? ['_Por status:_', ...status.map(([k, n]) => `• ${k}: ${n}`), '_Por fonte:_', ...fontes.map(([k, n]) => `• ${k}: ${n}`),
+        '_Por responsável pelo cadastro:_', ...cadastros.map(([k, n]) => `• ${k}: ${n}`),
+        ...(automaticos ? [`• Entrada automática (planilha/site): ${automaticos}`] : [])]
       : ['• Nenhum lead novo']),
     '',
     `📅 *Visitas agendadas no dia: ${r.visitas.length}*`,

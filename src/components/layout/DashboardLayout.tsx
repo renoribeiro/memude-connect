@@ -18,6 +18,7 @@ import { GuiaChamadoManual } from "@/components/comercial/GuiaChamadoManual";
 import ThemeToggle from '@/components/layout/ThemeToggle';
 import { MenuLateral } from './MenuLateral';
 import { BalaoSugestoes } from './BalaoSugestoes';
+import { AvisoChips } from './AvisoChips';
 import { NAV_CLIENTE, NAV_CORRETOR, NAV_EQUIPE, filtrarNav } from './navegacao';
 
 interface DashboardLayoutProps {
@@ -124,9 +125,11 @@ const DashboardLayout = ({ children, telaCheia = false }: DashboardLayoutProps) 
           <MenuLateral entradas={entradas} />
         </aside>
 
-        <main className="min-w-0 flex-1 overflow-hidden">
-          {telaCheia ? children : (
-            <div className="h-full overflow-y-auto p-4 sm:p-6">
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          {/* Chip do WhatsApp desconectado: faixa em todas as telas da equipe */}
+          <AvisoChips />
+          {telaCheia ? <div className="min-h-0 flex-1">{children}</div> : (
+            <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
               {children}
             </div>
           )}

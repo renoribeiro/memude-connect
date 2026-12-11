@@ -10,7 +10,7 @@ import { boletimDiario, relatorioSemanal, resumoDiarioWhatsapp } from './modelos
 import { AVISOS, textoMeta, textoParados, textoRemarcar, type Aviso, type Meta, type Parado, type Remarcar } from './avisos.ts';
 
 type Acao = 'enviar' | 'previa' | 'teste' | 'diagnostico' | 'enviar_dia';
-interface Corpo { relatorio?: string; acao?: Acao; canal?: 'email' | 'whatsapp'; dia?: string; aviso?: Aviso }
+interface Corpo { relatorio?: string; acao?: Acao; canal?: 'email' | 'whatsapp'; dia?: string; aviso?: Aviso | 'chips' }
 interface Config {
   id: 'diario' | 'semanal'; ativo: boolean; dias_semana: number[]; destinatarios: string[];
   enviar_email: boolean; enviar_whatsapp: boolean; whatsapp_destino: string | null; evolution_instance_id: string | null;
@@ -71,14 +71,25 @@ async function instancia(db: SupabaseClient, id: string | null) {
 
 interface Remetente { url: string; chave: string; instancia: string; rotulo: string }
 
-/** De onde sai o WhatsApp: o chip do MeMude Conversas configurado (conv_numero_id) ou a instância antiga da Evolution. */
+const telLegivel = (t: unknown) => {
+  const tel = String(t ?? '').replace(/\D/g, '').replace(/^55/, '');
+  return tel.length >= 10 ? `${tel.slice(0, 2)} ${tel.slice(2, -4)}-${tel.slice(-4)}` : '';
+};
+
+/**
+ * De onde sai o WhatsApp: o chip do MeMude Conversas configurado (conv_numero_id) ou a instância antiga da Evolution.
+ * Se o chip configurado estiver fora do ar, usa outro chip conectado (se um cair, manda do outro).
+ */
 async function remetente(db: SupabaseClient, cfg: Config): Promise<Remetente> {
   if (cfg.conv_numero_id) {
-    const { data: n, error } = await db.from('conv_numeros').select('nome, instancia, telefone, ativo, status')
+    let { data: n } = await db.from('conv_numeros').select('nome, instancia, telefone, ativo, status')
       .eq('id', cfg.conv_numero_id).maybeSingle();
-    if (error || !n) throw new Error('Chip do WhatsApp não encontrado');
-    if (!n.ativo) throw new Error(`O chip ${n.nome} está desativado`);
-    if (n.status !== 'aberto') throw new Error(`O chip ${n.nome} está desconectado`);
+    if (!n || !n.ativo || n.status !== 'aberto') {
+      const { data: outro } = await db.from('conv_numeros').select('nome, instancia, telefone, ativo, status')
+        .eq('ativo', true).eq('status', 'aberto').order('criado_em').limit(1).maybeSingle();
+      if (!outro) throw new Error(n ? `O chip ${n.nome} está desconectado e não há outro chip conectado` : 'Nenhum chip do WhatsApp conectado');
+      n = outro;
+    }
     const e = await evolution(db);
     const tel = String(n.telefone ?? '').replace(/\D/g, '').replace(/^55/, '');
     const legivel = tel.length >= 10 ? `${tel.slice(0, 2)} ${tel.slice(2, -4)}-${tel.slice(-4)}` : '';
@@ -207,6 +218,111 @@ async function tratarAviso(db: SupabaseClient, aviso: Aviso, acao: Acao, interno
   return { aviso, enviado: true, itens: m.itens };
 }
 
+// ===== Queda de chip (URGENTE) =====
+// A cada 5 min: consulta cada chip ativo na Evolution. A queda só vale na 2ª checagem seguida (evita alarme falso).
+// Um chip fora: o outro manda URGENTE no grupo (e avisa quando voltar). Todos fora: notificação URGENTE para a equipe.
+interface Chip { id: string; nome: string; instancia: string; telefone: string | null; status: string }
+interface Queda { id: number; numero_id: string; caiu_em: string; confirmada_em: string | null; avisado_grupo_em: string | null; avisado_tela_em: string | null }
+
+const horaFortaleza = (iso: string | Date) => new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+const nomeChip = (c: Chip) => (telLegivel(c.telefone) ? `*${c.nome}* (${telLegivel(c.telefone)})` : `*${c.nome}*`);
+
+async function verificarChips(db: SupabaseClient) {
+  const e = await evolution(db);
+  const { data: lista, error } = await db.from('conv_numeros').select('id, nome, instancia, telefone, status').eq('ativo', true).order('criado_em');
+  if (error) throw error;
+  const chips = (lista ?? []) as Chip[];
+  if (!chips.length) return { chips: 0 };
+  const estados = await Promise.all(chips.map(async (c) => {
+    try {
+      const r = await fetch(`${e.url}/instance/connectionState/${encodeURIComponent(c.instancia)}`, { headers: { apikey: e.chave }, signal: AbortSignal.timeout(10000) });
+      const j = await r.json().catch(() => ({}));
+      return { c, no_ar: r.ok && (j?.instance?.state ?? j?.state) === 'open' };
+    } catch {
+      return { c, no_ar: false };
+    }
+  }));
+  const { data: abertas } = await db.from('chip_quedas').select('*').is('voltou_em', null);
+  const quedaDe = (id: string) => ((abertas ?? []) as Queda[]).find((q) => q.numero_id === id);
+  const agora = new Date().toISOString();
+  const noAr = estados.filter((x) => x.no_ar).map((x) => x.c);
+  const voltaram: { c: Chip; q: Queda }[] = [];
+  const confirmadas: { c: Chip; q: Queda }[] = [];
+
+  for (const c of noAr) {
+    if (c.status !== 'aberto') await db.rpc('conv_numero_status', { p_instancia: c.instancia, p_status: 'open', p_telefone: null });
+    const q = quedaDe(c.id);
+    if (q) {
+      await db.from('chip_quedas').update({ voltou_em: agora }).eq('id', q.id);
+      if (q.avisado_grupo_em || q.avisado_tela_em) voltaram.push({ c, q });
+    }
+  }
+  for (const { c } of estados.filter((x) => !x.no_ar)) {
+    const q = quedaDe(c.id);
+    if (!q) { await db.from('chip_quedas').insert({ numero_id: c.id, caiu_em: agora }); continue; } // 1ª checagem: espera a próxima
+    if (!q.confirmada_em) {
+      await db.from('chip_quedas').update({ confirmada_em: agora }).eq('id', q.id);
+      // Sincroniza o status (gera também o alerta interno em Conversas → Alertas)
+      if (c.status === 'aberto') await db.rpc('conv_numero_status', { p_instancia: c.instancia, p_status: 'close', p_telefone: null });
+    }
+    confirmadas.push({ c, q });
+  }
+
+  const resultado: Record<string, unknown> = { no_ar: noAr.map((c) => c.nome), fora: confirmadas.map((x) => x.c.nome) };
+  const { data: cfg } = await db.from('relatorios_automaticos').select('whatsapp_destino, conv_numero_id').eq('id', 'diario').maybeSingle();
+  const destino = cfg?.whatsapp_destino as string | null;
+
+  if (noAr.length && destino) {
+    // Sai pelo chip do resumo diário, se estiver no ar; senão pelo outro
+    const por = noAr.find((c) => c.id === cfg?.conv_numero_id) ?? noAr[0];
+    const mandar = async (texto: string) => {
+      const r = await fetch(`${e.url}/message/sendText/${encodeURIComponent(por.instancia)}`, {
+        method: 'POST', signal: AbortSignal.timeout(20000),
+        headers: { 'Content-Type': 'application/json', apikey: e.chave },
+        body: JSON.stringify({ number: destino, text: texto }),
+      });
+      if (!r.ok) throw new Error(erroEvolution(r.status, await r.text()));
+    };
+    for (const { c, q } of confirmadas.filter((x) => !x.q.avisado_grupo_em)) {
+      try {
+        await mandar([
+          '🚨 *URGENTE · Chip do WhatsApp desconectado*',
+          '',
+          `O número ${nomeChip(c)} está desconectado desde as ${horaFortaleza(q.caiu_em)}.`,
+          '',
+          'Enquanto ele estiver fora, as mensagens desse número não são enviadas nem recebidas no Connect.',
+          `Os avisos automáticos seguem pelo *${por.nome}*.`,
+          '',
+          '*Para reconectar:* Conversas → Números → Conectar, e leia o QR code com o celular do chip.',
+        ].join('\n'));
+        await db.from('chip_quedas').update({ avisado_grupo_em: new Date().toISOString() }).eq('id', q.id);
+        resultado[`grupo_${c.nome}`] = 'avisado';
+      } catch (err) { resultado[`grupo_${c.nome}`] = `erro: ${curto(err)}`; }
+    }
+    for (const { c, q } of voltaram) {
+      const minutos = Math.round((Date.now() - new Date(q.caiu_em).getTime()) / 60000);
+      try {
+        await mandar(`✅ *Chip reconectado*\n\nO número ${nomeChip(c)} voltou a funcionar às ${horaFortaleza(agora)} (ficou cerca de ${minutos} min fora).`);
+        await db.from('chip_quedas').update({ aviso_volta_em: new Date().toISOString() }).eq('id', q.id);
+      } catch (err) { resultado[`volta_${c.nome}`] = `erro: ${curto(err)}`; }
+    }
+  }
+
+  // Todos fora: ninguém consegue mandar no grupo; notificação URGENTE na tela de toda a equipe (uma vez por queda)
+  if (!noAr.length && confirmadas.length === chips.length && confirmadas.some((x) => !x.q.avisado_tela_em)) {
+    const desde = horaFortaleza(confirmadas.map((x) => x.q.caiu_em).sort()[0]);
+    const nomes = confirmadas.map((x) => x.c.nome).join(' e ');
+    const { data: n, error: eN } = await db.rpc('chips_notificar_urgente', {
+      p_titulo: chips.length === 1 ? 'URGENTE: o chip do WhatsApp caiu' : 'URGENTE: os dois chips do WhatsApp caíram',
+      p_mensagem: `${nomes} ${chips.length === 1 ? 'está desconectado' : 'estão desconectados'} desde as ${desde}. Nenhuma mensagem do Connect está sendo enviada ou recebida. Reconecte em Conversas → Números (ou avise o administrador).`,
+    });
+    if (eN) throw eN;
+    await db.from('chip_quedas').update({ avisado_tela_em: new Date().toISOString() }).in('id', confirmadas.map((x) => x.q.id));
+    resultado.notificacoes = n;
+  }
+  return resultado;
+}
+
 async function diagnostico(db: SupabaseClient) {
   const chave = await chaveResend(db);
   const out: Record<string, unknown> = { resend_configurado: !!chave };
@@ -246,6 +362,10 @@ Deno.serve(async (req) => {
     const db = acesso.servico;
 
     if (acao === 'diagnostico') return json(req, await diagnostico(db));
+    if (corpo.aviso === 'chips') {
+      if (acao !== 'enviar') throw new ErroHttp(400, 'Ação inválida para a checagem dos chips');
+      return json(req, await verificarChips(db));
+    }
     if (corpo.aviso) return json(req, await tratarAviso(db, corpo.aviso, acao, acesso.interno));
 
     if (corpo.relatorio !== 'diario' && corpo.relatorio !== 'semanal') throw new ErroHttp(400, 'Relatório inválido');

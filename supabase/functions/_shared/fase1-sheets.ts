@@ -64,7 +64,7 @@ export function coluna(indice: number): string {
 
 export function normalizarCabecalho(h: unknown): string {
   return String(h ?? '')
-    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[:*]/g, '').replace(/[-_](?!lead|visita)/g, ' ')
     .replace(/\s+/g, ' ').trim();
 }

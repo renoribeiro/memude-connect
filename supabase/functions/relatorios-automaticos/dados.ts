@@ -69,7 +69,7 @@ export async function dadosDoCore(db: SupabaseClient, de: string, ate: string): 
   };
 }
 
-const norm = (s: string) => (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const norm = (s: string) => (s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 /** Classificação do n8n, estendida aos status do core. */
 export function classe(status: string): 'venda' | 'realizada' | 'furo' | 'agendada' | 'outro' {
@@ -85,14 +85,15 @@ export function classe(status: string): 'venda' | 'realizada' | 'furo' | 'agenda
 export interface VisitaAgendada {
   cliente: string; imovel: string; data: string; hora: string; online: boolean; status: string; sdr: string; reagendamento: boolean;
 }
-export interface ResumoDia { dia: string; leads: { status: string; fonte: string }[]; visitas: VisitaAgendada[] }
+/** cadastro: primeiro nome de quem cadastrou o lead (null = entrou sozinho: planilha, site ou mensagem). */
+export interface ResumoDia { dia: string; leads: { status: string; fonte: string; cadastro: string | null }[]; visitas: VisitaAgendada[] }
 
 /** Leads que chegaram no dia (data de entrada) e visitas AGENDADAS no dia (criadas naquele dia, para qualquer data de visita). */
 export async function resumoDoDia(db: SupabaseClient, dia: string): Promise<ResumoDia> {
   const de = new Date(`${dia}T00:00:00-03:00`);
   const ate = new Date(de.getTime() + 86_400_000);
   const [l, v] = await Promise.all([
-    db.from('leads').select('status_atendimento, fonte, planilha_extra').is('deleted_at', null).eq('data_entrada', dia).limit(5000),
+    db.from('leads').select('status_atendimento, fonte, planilha_extra, created_by').is('deleted_at', null).eq('data_entrada', dia).limit(5000),
     db.from('visitas')
       // visit_cycles tem duas ligações com visitas (a visita e a anterior): indica qual usar, senão a consulta é ambígua
       .select('data_visita, horario_visita, status, online, criado_por, leads(nome), empreendimentos(nome), visit_cycles!visit_cycles_visita_id_fkey(previous_visita_id)')
@@ -106,11 +107,19 @@ export async function resumoDoDia(db: SupabaseClient, dia: string): Promise<Resu
     const { data } = await db.from('profiles').select('user_id, first_name').in('user_id', ids);
     for (const p of data ?? []) nomes.set(p.user_id, (p.first_name ?? '').trim());
   }
+  // Quem cadastrou cada lead (created_by aponta para profiles.id)
+  const perfis = [...new Set((l.data ?? []).map((x) => x.created_by).filter(Boolean))] as string[];
+  const cadastrou = new Map<string, string>();
+  if (perfis.length) {
+    const { data } = await db.from('profiles').select('id, first_name').in('id', perfis);
+    for (const p of data ?? []) cadastrou.set(p.id, (p.first_name ?? '').trim());
+  }
   return {
     dia,
     leads: (l.data ?? []).map((x) => ({
       status: (x.planilha_extra as { status_label?: string } | null)?.status_label ?? x.status_atendimento ?? '',
       fonte: (x.fonte ?? '').trim(),
+      cadastro: x.created_by ? cadastrou.get(x.created_by) || 'Equipe' : null,
     })),
     visitas: (v.data ?? []).map((x) => {
       const ciclo = x.visit_cycles as { previous_visita_id?: string | null } | { previous_visita_id?: string | null }[] | null;

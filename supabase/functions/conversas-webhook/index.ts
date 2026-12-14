@@ -10,7 +10,7 @@ import {
 
 type Obj = Record<string, unknown>;
 // Cópia para o Tráfego MeMude (rastreio de origem dos leads), só do chip de campanhas.
-// Sem senha: o tráfego usa apenas o ID para buscar a mensagem no próprio Evolution.
+// Vai só o ID de cada mensagem (sem texto nem nome do lead): o tráfego busca o conteúdo no próprio Evolution.
 const URL_TRAFEGO = 'https://rastreio.memude.com.br/evo/copia';
 const INSTANCIAS_TRAFEGO = ['conversas-memude-qualificacao-a029'];
 
@@ -169,10 +169,8 @@ Deno.serve(async (req) => {
   if (!esperado || !igualSeguro(req.headers.get('x-webhook-secret'), esperado)) return ok({ erro: 'Não autorizado' }, 401);
 
   let corpo: Obj;
-  let bruto = '';
   try {
     const texto = await req.text();
-    bruto = texto;
     if (texto.length > 2_000_000) return ok({ erro: 'Muito grande' }, 413);
     corpo = JSON.parse(texto);
   } catch {
@@ -187,8 +185,13 @@ Deno.serve(async (req) => {
 
   // Não espera resposta: se o tráfego estiver fora do ar, o Conversas segue igual.
   if (evento === 'messages.upsert' && INSTANCIAS_TRAFEGO.includes(instancia)) {
+    const ids = lista.map((d) => {
+      const k = (d.key ?? {}) as Obj;
+      return { key: { id: k.id, remoteJid: k.remoteJid, fromMe: k.fromMe } };
+    });
     const copia = fetch(URL_TRAFEGO, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: bruto, signal: AbortSignal.timeout(5000),
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: 'messages.upsert', instance: instancia, data: ids }), signal: AbortSignal.timeout(5000),
     }).catch(() => undefined);
     const rtc = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
     if (rtc) rtc.waitUntil(copia);

@@ -9,6 +9,11 @@ import {
 } from '../_shared/conversas.ts';
 
 type Obj = Record<string, unknown>;
+// Cópia para o Tráfego MeMude (rastreio de origem dos leads), só do chip de campanhas.
+// Vai só o ID de cada mensagem (sem texto nem nome do lead): o tráfego busca o conteúdo no próprio Evolution.
+const URL_TRAFEGO = 'https://rastreio.memude.com.br/evo/copia';
+const INSTANCIAS_TRAFEGO = ['conversas-memude-qualificacao-a029'];
+
 const ok = (corpo: Obj = { ok: true }, status = 200) =>
   new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -177,6 +182,20 @@ Deno.serve(async (req) => {
   const evento = String(corpo.event ?? '').toLowerCase().replace(/_/g, '.');
   const lista = (Array.isArray(corpo.data) ? corpo.data : [corpo.data]).filter(Boolean) as Obj[];
   const tarefas: Promise<unknown>[] = [];
+
+  // Não espera resposta: se o tráfego estiver fora do ar, o Conversas segue igual.
+  if (evento === 'messages.upsert' && INSTANCIAS_TRAFEGO.includes(instancia)) {
+    const ids = lista.map((d) => {
+      const k = (d.key ?? {}) as Obj;
+      return { key: { id: k.id, remoteJid: k.remoteJid, fromMe: k.fromMe } };
+    });
+    const copia = fetch(URL_TRAFEGO, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: 'messages.upsert', instance: instancia, data: ids }), signal: AbortSignal.timeout(5000),
+    }).catch(() => undefined);
+    const rtc = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
+    if (rtc) rtc.waitUntil(copia);
+  }
 
   try {
     if (evento === 'messages.upsert') {

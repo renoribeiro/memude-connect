@@ -1,4 +1,5 @@
 import { abrirGuiaChamadoManual } from './GuiaChamadoManual';
+import { abrirGuiaChamadoApp } from './GuiaChamadoApp';
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, ExternalLink, Loader2, MessageCircle, Smartphone, Sparkles, Video } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -93,8 +94,9 @@ export function AgendarVisitaDialog({ aberto, onOpenChange, lead, onAgendada }: 
       },
     }).catch(() => null);
     if (r?.visita_id) {
-      // Chamado manual: abre o passo a passo para quem agendou
+      // Abre o passo a passo do chamado (manual ou pelo app) para quem agendou acompanhar
       if (aviso === 'whatsapp') abrirGuiaChamadoManual(String(r.visita_id));
+      else abrirGuiaChamadoApp(String(r.visita_id));
       onOpenChange(false);
       onAgendada?.(String(r.visita_id));
     }

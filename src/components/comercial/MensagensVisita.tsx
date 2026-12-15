@@ -12,6 +12,7 @@ import { registrarUsoMensagem, useTemplates } from '@/hooks/comercial/dados';
 import {
   type DadosMensagem, type Destino, linkMensagem, MOMENTOS, type Momento, momentoAtual, renderizar,
 } from '@/lib/comercial/mensagens';
+import { useAvisoGrupo, type AvisoGrupo } from './GuiaChamadoUi';
 
 const ROTULO_DESTINO: Record<Destino, string> = { cliente: 'Cliente', corretor: 'Corretor', grupo: 'Grupo' };
 
@@ -29,22 +30,6 @@ function useAutomaticas(visitaId: string) {
       const m = new Map<string, Auto>();
       (data ?? []).forEach((a) => { if (!m.has(a.template)) m.set(a.template, a as Auto); });
       return m;
-    },
-  });
-}
-
-/** Aviso da visita no grupo da equipe (sai sozinho quando a visita fica agendada). */
-interface AvisoGrupo { status: string; template: string | null; enviado_em: string | null; erro: string | null }
-function useAvisoGrupo(visitaId: string) {
-  return useQuery({
-    queryKey: ['comercial', 'aviso-grupo', visitaId],
-    refetchInterval: 60_000,
-    queryFn: async () => {
-      // Tabela nova (fora dos tipos gerados): consulta sem tipagem
-      const tabela = (supabase as unknown as { from: (t: string) => { select: (c: string) => { eq: (k: string, v: string) => { maybeSingle: () => Promise<{ data: unknown; error: unknown }> } } } }).from('visita_grupo_avisos');
-      const { data, error } = await tabela.select('status, template, enviado_em, erro').eq('visita_id', visitaId).maybeSingle();
-      if (error) return null;
-      return data as unknown as AvisoGrupo | null;
     },
   });
 }

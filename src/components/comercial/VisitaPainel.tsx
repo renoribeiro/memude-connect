@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Building2, CalendarClock, CalendarPlus, ExternalLink, History, Loader2, MapPin, MessageCircle, MoreHorizontal, Pencil, User, Video, XCircle,
+  Building2, CalendarClock, CalendarPlus, ExternalLink, History, ListChecks, Loader2, MapPin, MessageCircle, MoreHorizontal, Pencil, User, Video, XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -23,6 +23,8 @@ import { formatarData, formatarDataHora, formatarDiaSemana, formatarHora } from 
 import { linkEmpreendimento, momentosLiberados } from '@/lib/comercial/mensagens';
 import { telefoneCanonico } from '@/lib/comercial/telefone';
 import { AcoesVisita, CancelarDialog, ReagendarDialog } from './AcoesVisita';
+import { abrirGuiaChamadoApp } from './GuiaChamadoApp';
+import { abrirGuiaChamadoManual } from './GuiaChamadoManual';
 import { AgendarTarefaDialog } from './AgendarTarefaDialog';
 import { MensagensVisita } from './MensagensVisita';
 import { SalaOnlineVisita } from './SalaOnlineVisita';
@@ -148,6 +150,11 @@ function ConteudoVisita({ id }: { id: string }) {
           {telefoneCanonico(telCorretor) && (
             <Button size="sm" variant="outline" asChild>
               <a href={`https://wa.me/${telefoneCanonico(telCorretor)}`} target="_blank" rel="noreferrer noopener"><MessageCircle /> Corretor</a>
+            </Button>
+          )}
+          {v.status !== 'cancelada' && v.status !== 'reagendada' && (
+            <Button size="sm" variant="outline" onClick={() => (ciclo?.aviso_corretor === 'whatsapp' ? abrirGuiaChamadoManual : abrirGuiaChamadoApp)(v.id)}>
+              <ListChecks /> Passo a passo
             </Button>
           )}
           {anterior && <Button size="sm" variant="ghost" onClick={() => abrir(anterior.id)}>← Visita original ({formatarData(anterior.data_visita)})</Button>}

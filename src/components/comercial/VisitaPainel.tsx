@@ -22,7 +22,7 @@ import { BAIRRO_ONLINE, ENDERECO_ONLINE, LOCAL_ONLINE, ROTULO_STATUS_VISITA, ROT
 import { formatarData, formatarDataHora, formatarDiaSemana, formatarHora } from '@/lib/comercial/datas';
 import { linkEmpreendimento, momentosLiberados } from '@/lib/comercial/mensagens';
 import { telefoneCanonico } from '@/lib/comercial/telefone';
-import { AcoesVisita, CancelarDialog, ReagendarDialog } from './AcoesVisita';
+import { AcoesVisita, CancelarDialog, PODE_REAGENDAR, ReagendarDialog } from './AcoesVisita';
 import { abrirGuiaChamadoApp } from './GuiaChamadoApp';
 import { abrirGuiaChamadoManual } from './GuiaChamadoManual';
 import { AgendarTarefaDialog } from './AgendarTarefaDialog';
@@ -116,7 +116,6 @@ function ConteudoVisita({ id }: { id: string }) {
               <DropdownMenuItem onSelect={() => setTarefa(true)}><CalendarPlus /> Agendar tarefa</DropdownMenuItem>
               {ativa && (
                 <>
-                  <DropdownMenuItem onSelect={() => setReagendar(true)}><CalendarClock /> Reagendar</DropdownMenuItem>
                   {v.status !== 'no_show' && <DropdownMenuItem onSelect={() => setEditarLocal(true)}><Pencil /> Corrigir local / perfil</DropdownMenuItem>}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setCancelar(true)}><XCircle /> Cancelar visita</DropdownMenuItem>
@@ -151,6 +150,9 @@ function ConteudoVisita({ id }: { id: string }) {
             <Button size="sm" variant="outline" asChild>
               <a href={`https://wa.me/${telefoneCanonico(telCorretor)}`} target="_blank" rel="noreferrer noopener"><MessageCircle /> Corretor</a>
             </Button>
+          )}
+          {PODE_REAGENDAR.includes(v.status) && (
+            <Button size="sm" variant="outline" onClick={() => setReagendar(true)}><CalendarClock /> Reagendar</Button>
           )}
           {v.status !== 'cancelada' && v.status !== 'reagendada' && (
             <Button size="sm" variant="outline" onClick={() => (ciclo?.aviso_corretor === 'whatsapp' ? abrirGuiaChamadoManual : abrirGuiaChamadoApp)(v.id)}>
@@ -206,7 +208,7 @@ function ConteudoVisita({ id }: { id: string }) {
         </div>
       </Tabs>
 
-      <ReagendarDialog aberto={reagendar} onOpenChange={setReagendar} visita={v as never} onReagendada={(novo) => abrir(novo)} />
+      <ReagendarDialog aberto={reagendar} onOpenChange={setReagendar} visita={v as never} corretorNome={corretorNome} onReagendada={(novo) => abrir(novo)} />
       <CancelarDialog aberto={cancelar} onOpenChange={setCancelar} visitaId={v.id} />
       <AgendarTarefaDialog aberto={tarefa} onOpenChange={setTarefa} visitaId={v.id} lead={lead ? { id: lead.id, nome: lead.nome } : null} />
       <EditarLocalDialog aberto={editarLocal} onOpenChange={setEditarLocal} visita={v} />

@@ -404,27 +404,39 @@ function NoShow({ visita, podeEscalar, comSdr }: { visita: Visita; podeEscalar: 
 }
 
 // ===== Reagendar =====
-export function ReagendarDialog({ aberto, onOpenChange, visita, onReagendada, dataInicial, horaInicial }: {
+/** Status em que a visita pode ser reagendada (o mesmo que o banco aceita). */
+export const PODE_REAGENDAR = ['aguardando_corretor', 'agendada', 'confirmada', 'no_show', 'cancelada'];
+
+export function ReagendarDialog({ aberto, onOpenChange, visita, onReagendada, dataInicial, horaInicial, corretorNome }: {
   aberto: boolean; onOpenChange: (v: boolean) => void; visita: Visita; onReagendada?: (novaId: string) => void;
-  dataInicial?: string; horaInicial?: string;
+  dataInicial?: string; horaInicial?: string; corretorNome?: string | null;
 }) {
   const acao = useAcaoVisita();
   const [data, setData] = useState(dataInicial ?? '');
   const [hora, setHora] = useState(horaInicial ?? visita.horario_visita.slice(0, 5));
   const [manter, setManter] = useState(!!visita.corretor_id);
   const [outro, setOutro] = useState<CorretorEscolhido | null>(null);
+  const [combinado, setCombinado] = useState(false);
+  const [motivo, setMotivo] = useState('');
   useEffect(() => {
-    if (aberto) { setData(dataInicial ?? ''); setHora(horaInicial ?? visita.horario_visita.slice(0, 5)); setManter(!!visita.corretor_id); setOutro(null); }
+    if (aberto) {
+      setData(dataInicial ?? ''); setHora(horaInicial ?? visita.horario_visita.slice(0, 5)); setManter(!!visita.corretor_id);
+      setOutro(null); setCombinado(false); setMotivo('');
+    }
   }, [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
   const futuro = data && hora && inicioVisita(data, hora).getTime() > Date.now();
   const pronto = futuro && (manter || outro);
+  const primeiro = corretorNome?.split(' ')[0] || 'o corretor';
+  // "Já combinei" só para o mesmo corretor de uma visita que ele já tinha aceitado
+  const podeCombinar = manter && !!visita.corretor_id && ['agendada', 'confirmada', 'no_show'].includes(visita.status);
+  const jaCombinado = podeCombinar && combinado;
 
   return (
     <Dialog open={aberto} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><CalendarClock className="h-5 w-5 text-primary" /> Reagendar visita</DialogTitle>
-          <DialogDescription>Cria uma nova visita ligada a esta, que fica como <strong>Reagendada</strong>. O corretor precisa aceitar de novo.</DialogDescription>
+          <DialogDescription>Escolha a nova data. Os lembretes do dia antigo param e o cliente recebe a nova data sozinho.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <div className="grid grid-cols-2 gap-3">
@@ -435,21 +447,45 @@ export function ReagendarDialog({ aberto, onOpenChange, visita, onReagendada, da
           </div>
           {data && hora && !futuro && <p className="-mt-2 text-xs text-destructive">Escolha um horário no futuro.</p>}
           {visita.corretor_id && (
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={manter} onCheckedChange={(v) => setManter(!!v)} /> Manter o mesmo corretor
-            </label>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Corretor da nova visita">
+              {[{ v: true, t: `Manter ${primeiro}` }, { v: false, t: 'Outro corretor' }].map((o) => (
+                <button key={String(o.v)} type="button" role="radio" aria-checked={manter === o.v} onClick={() => setManter(o.v)}
+                  className={cn('rounded-xl border px-3 py-2 text-sm font-medium transition-colors', manter === o.v ? 'border-primary bg-accent' : 'hover:bg-muted')}>
+                  {o.t}
+                </button>
+              ))}
+            </div>
           )}
           {!manter && (
             <SeletorCorretor empreendimentoId={visita.empreendimento_id} data={data || null} hora={hora || null}
               visitaId={visita.id} valor={outro?.id ?? null} onChange={setOutro} />
           )}
+          {podeCombinar && (
+            <label className={cn('flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors', combinado ? 'border-primary bg-accent' : 'hover:bg-muted')}>
+              <Checkbox checked={combinado} onCheckedChange={(v) => setCombinado(!!v)} className="mt-0.5" />
+              <span className="text-sm">
+                <span className="block font-semibold">Já combinei a nova data com {primeiro}</span>
+                <span className="block text-xs text-muted-foreground">A visita fica Agendada na hora, sem novo chamado. {primeiro} recebe o aviso da nova data.</span>
+              </span>
+            </label>
+          )}
+          <div className="grid gap-1.5"><Label htmlFor="rg-motivo">Motivo <span className="font-normal text-muted-foreground">(opcional)</span></Label>
+            <Input id="rg-motivo" maxLength={300} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: o carro da cliente só sai na quinta" /></div>
+          <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+            {jaCombinado
+              ? 'O cliente recebe agora "Sua visita foi remarcada", com a nova data, e o grupo da equipe é avisado.'
+              : `${manter ? primeiro.charAt(0).toUpperCase() + primeiro.slice(1) : 'O corretor escolhido'} recebe o chamado de novo. Quando aceitar, o cliente recebe "Sua visita foi remarcada" e o grupo da equipe é avisado.`}
+          </p>
         </div>
         <DialogFooter className="gap-2">
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Voltar</Button>
           <Button disabled={!pronto || acao.isPending} onClick={() => acao.mutate({
             rpc: 'visita_reagendar',
-            args: { p_visita_id: visita.id, p_data: data, p_hora: hora, p_corretor_id: manter ? visita.corretor_id : outro?.id ?? null },
-            sucesso: 'Visita reagendada · aguardando aceite do corretor',
+            args: {
+              p_visita_id: visita.id, p_data: data, p_hora: hora, p_corretor_id: manter ? visita.corretor_id : outro?.id ?? null,
+              p_observacao: motivo.trim() || null, p_combinado: jaCombinado,
+            },
+            sucesso: jaCombinado ? 'Visita reagendada · o cliente recebe a nova data' : 'Visita reagendada · aguardando aceite do corretor',
           }, { onSuccess: (r) => { onOpenChange(false); if (r?.visita_id) onReagendada?.(String(r.visita_id)); } })}>
             {acao.isPending && <Loader2 className="animate-spin" />} Reagendar
           </Button>

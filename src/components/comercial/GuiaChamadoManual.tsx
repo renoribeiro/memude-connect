@@ -65,7 +65,8 @@ function Conteudo({ visitaId, fechar }: { visitaId: string; fechar: () => void }
     return <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Montando o passo a passo…</div>;
   }
 
-  const { visita: v, convites } = data;
+  const { visita: v, convites, ciclo } = data;
+  const reagendada = !!ciclo?.previous_visita_id;
   const lead = v.leads as { nome: string } | null;
   const emp = v.empreendimentos as { nome: string } | null;
   const convite = convites.find((c) => !c.resposta) ?? convites[0] ?? null;
@@ -127,7 +128,9 @@ function Conteudo({ visitaId, fechar }: { visitaId: string; fechar: () => void }
                 <Button size="sm" variant="outline" className="h-7" disabled={!m.msg2c} onClick={() => copiar('msg2c', 'corretor')}><Copy /> Copiar contato</Button>
               </span>
             </Passo>
-            <Passo quem="connect">Manda ao <strong>cliente</strong> quem é o corretor (MSG 3).</Passo>
+            <Passo quem="connect">{reagendada
+              ? <>Manda ao <strong>cliente</strong> “Sua visita foi remarcada”, com a nova data.</>
+              : <>Manda ao <strong>cliente</strong> quem é o corretor (MSG 3).</>}</Passo>
             {grupoAuto ? (
             <Passo quem="connect">
               Manda no <strong>grupo da equipe</strong> o “+1 visita agendada” (MSG 4).

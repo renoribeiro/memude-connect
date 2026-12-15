@@ -229,6 +229,7 @@ export default function Visitas() {
 
         {remarcando && (
           <ReagendarDialog aberto={!!remarcando} onOpenChange={(a) => { if (!a) setRemarcando(null); }} visita={remarcando}
+            corretorNome={[(remarcando as { corretores?: { profiles?: { first_name?: string; last_name?: string } } }).corretores?.profiles?.first_name, (remarcando as { corretores?: { profiles?: { first_name?: string; last_name?: string } } }).corretores?.profiles?.last_name].filter(Boolean).join(' ') || null}
             onReagendada={() => setRemarcando(null)} />
         )}
 

@@ -132,8 +132,8 @@ function Conteudo({ visitaId, fechar }: { visitaId: string; fechar: () => void }
             <Passo quem="connect">
               Manda no <strong>grupo da equipe</strong> o “+1 visita agendada” (MSG 4).
               <span className="mt-1 flex flex-wrap items-center gap-2">
-                <StatusEnvio envio={envioDoGrupo(avisoGrupo)} carregando={carregandoGrupo} semEnvio="sai quando ele aceitar" />
-                {avisoGrupo?.status === 'erro' && (
+                <StatusEnvio envio={envioDoGrupo(avisoGrupo)} carregando={carregandoGrupo} semEnvio={aceitou ? 'não saiu sozinho: copie e mande no grupo' : 'sai quando ele aceitar'} />
+                {(avisoGrupo?.status === 'erro' || (aceitou && !avisoGrupo && !carregandoGrupo)) && (
                   <Button size="sm" variant="outline" className="h-7" disabled={!m.msg4} onClick={() => copiar('msg4', 'grupo')}><Copy /> Copiar MSG 4</Button>
                 )}
               </span>

@@ -110,6 +110,9 @@ function Conteudo({ visitaId, fechar }: { visitaId: string; fechar: () => void }
   const velha = agora - new Date(v.created_at).getTime() > 3 * 60_000;
   const naoProgramada = velha ? 'não programada para esta visita' : 'ainda não programada';
   const naoSeAplica = velha ? 'não se aplica (perto demais da visita)' : 'ainda não programada';
+  // Depois do aceite, o que não tem registro não saiu sozinho (ex.: visita aceita antes de o envio automático existir)
+  const aposAceite = aceitou ? naoProgramada : 'sai quando ele aceitar';
+  const grupoSem = aceitou ? 'não saiu sozinho: mande pela aba Mensagens da visita' : 'sai quando ele aceitar';
 
   const copiar = async (chave: Chave) => {
     const texto = m[chave]?.texto;
@@ -202,15 +205,15 @@ function Conteudo({ visitaId, fechar }: { visitaId: string; fechar: () => void }
             <Passo quem="connect">
               Manda ao <strong>cliente</strong> quem é o corretor (MSG 3) e a passagem para ele (MSG 3B).
               <span className="mt-1 flex flex-col gap-0.5">
-                <span className="flex flex-wrap items-center gap-1.5 text-xs">MSG 3: <StatusEnvio envio={m.msg3} carregando={carregando} semEnvio="sai quando ele aceitar" /></span>
-                <span className="flex flex-wrap items-center gap-1.5 text-xs">MSG 3B: <StatusEnvio envio={m.msg3b} carregando={carregando} semEnvio="sai quando ele aceitar" /></span>
+                <span className="flex flex-wrap items-center gap-1.5 text-xs">MSG 3: <StatusEnvio envio={m.msg3} carregando={carregando} semEnvio={aposAceite} /></span>
+                <span className="flex flex-wrap items-center gap-1.5 text-xs">MSG 3B: <StatusEnvio envio={m.msg3b} carregando={carregando} semEnvio={aposAceite} /></span>
               </span>
             </Passo>
             <Passo quem="connect">A conversa com o cliente abre para o corretor, pelo número de <strong>Pós-visita</strong>.</Passo>
             {g?.grupo_auto !== false ? (
               <Passo quem="connect">
                 Manda no <strong>grupo da equipe</strong> o “{g?.reagendada ? 'visita reagendada' : '+1 visita agendada'}” (MSG 4).
-                <span className="mt-1 block"><StatusEnvio envio={grupoEnvio} carregando={carregando} semEnvio="sai quando ele aceitar" copiavel={false} /></span>
+                <span className="mt-1 block"><StatusEnvio envio={grupoEnvio} carregando={carregando} semEnvio={grupoSem} copiavel={false} /></span>
               </Passo>
             ) : (
               <Passo quem="voce">Mande no <strong>grupo da equipe</strong> o “+1 visita agendada” (aba Mensagens da visita). O envio automático está desligado em Ajustes.</Passo>

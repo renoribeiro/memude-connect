@@ -17,7 +17,7 @@ function mensagem(primeiro: string, email: string, link: string) {
   return [
     `Olá, ${primeiro}! Este é o seu acesso ao App MeMude Corretor.`,
     '',
-    '1) Toque no link abaixo e crie a sua senha (pelo menos 12 caracteres):',
+    '1) Toque no link abaixo e crie a sua senha: pelo menos 12 caracteres, com letra maiúscula, letra minúscula e número:',
     link,
     '',
     `2) Depois, entre em core.memudecore.com.br com o e-mail ${email} e a senha nova.`,

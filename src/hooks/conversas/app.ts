@@ -183,6 +183,27 @@ export function usePedirEquipe() {
   });
 }
 
+/**
+ * Corretor reagenda a visita que já é dele (agendada ou confirmada): a nova visita já fica Agendada com ele,
+ * o cliente recebe a nova data sozinho e a SDR que agendou e o closer são avisados.
+ */
+export function useReagendarVisita() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ visita, data, hora, motivo }: { visita: string; data: string; hora: string; motivo?: string }) => {
+      const { data: r, error } = await (supabase.rpc as unknown as (n: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: Error | null }>)(
+        'corretor_reagendar_visita', { p_visita: visita, p_data: data, p_hora: hora, p_motivo: motivo?.trim() || null });
+      if (error) throw error;
+      return r as { visita_id?: string };
+    },
+    onSuccess: () => toast.success('Visita reagendada. O cliente recebe a nova data e a equipe foi avisada.'),
+    onError: (e) => toast.error(mensagemErro(e)),
+    onSettled: () => {
+      for (const chave of [CHAVE_MINHAS_VISITAS, CHAVE_PARA_CONTAR, cc.clientes, cc.atividades]) qc.invalidateQueries({ queryKey: chave });
+    },
+  });
+}
+
 /** Corretor cria um lembrete (tarefa na Agenda); o celular avisa na hora marcada. */
 export function useCriarLembrete() {
   const qc = useQueryClient();

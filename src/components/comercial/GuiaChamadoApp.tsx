@@ -25,7 +25,7 @@ export function abrirGuiaChamadoApp(visitaId: string) {
   window.dispatchEvent(new CustomEvent(EVENTO, { detail: { visitaId } }));
 }
 
-type Chave = 'msg1' | 'msg2' | 'msg3' | 'msg3b' | 'd3_cliente' | 'd1_cliente' | 'd0_cliente' | 'm30_cliente' | 'realizada_cliente' | 'noshow_cliente';
+type Chave = 'msg1' | 'msg2' | 'msg3' | 'msg3b' | 'remarcada_cliente' | 'd3_cliente' | 'd1_cliente' | 'd0_cliente' | 'm30_cliente' | 'realizada_cliente' | 'noshow_cliente';
 interface GuiaApp {
   mensagens: Partial<Record<Chave, Envio & { texto: string }>>;
   grupo: { status: string; template: string | null; enviado_em: string | null; erro: string | null } | null;
@@ -202,6 +202,12 @@ function Conteudo({ visitaId, fechar }: { visitaId: string; fechar: () => void }
         <div className="grid gap-3 lg:grid-cols-3">
           <Caminho tom="ok" icone={ThumbsUp} titulo="Aceitou no app" ativo={aceitou}>
             <Passo quem="connect">A visita vira <strong>Agendada</strong> sozinha. Não precisa confirmar nada.</Passo>
+            {g?.reagendada ? (
+            <Passo quem="connect">
+              Manda ao <strong>cliente</strong> “Sua visita foi remarcada”, com a nova data (e a passagem, se o corretor mudou).
+              <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">Remarcada: <StatusEnvio envio={m.remarcada_cliente} carregando={carregando} semEnvio={aposAceite} /></span>
+            </Passo>
+            ) : (
             <Passo quem="connect">
               Manda ao <strong>cliente</strong> quem é o corretor (MSG 3) e a passagem para ele (MSG 3B).
               <span className="mt-1 flex flex-col gap-0.5">
@@ -209,6 +215,7 @@ function Conteudo({ visitaId, fechar }: { visitaId: string; fechar: () => void }
                 <span className="flex flex-wrap items-center gap-1.5 text-xs">MSG 3B: <StatusEnvio envio={m.msg3b} carregando={carregando} semEnvio={aposAceite} /></span>
               </span>
             </Passo>
+            )}
             <Passo quem="connect">A conversa com o cliente abre para o corretor, pelo número de <strong>Pós-visita</strong>.</Passo>
             {g?.grupo_auto !== false ? (
               <Passo quem="connect">

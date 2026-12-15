@@ -492,7 +492,9 @@ export function VisitaActions({
       )}
 
       {/* Reschedule / Remarcar */}
-      {((status === 'cancelada') || (isCorretor && (status === 'agendada' || status === 'confirmada' || status === 'reagendada'))) && (
+      {(onRemarcar
+        ? ['aguardando_corretor', 'agendada', 'confirmada', 'no_show', 'cancelada'].includes(status)
+        : (status === 'cancelada') || (isCorretor && (status === 'agendada' || status === 'confirmada' || status === 'reagendada'))) && (
         <Button
           variant="outline"
           size="sm"
@@ -500,7 +502,7 @@ export function VisitaActions({
           onClick={onRemarcar ?? onEdit}
         >
           <Calendar className="w-3 h-3 mr-1" />
-          Remarcar
+          Reagendar
         </Button>
       )}
 

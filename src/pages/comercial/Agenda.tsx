@@ -334,7 +334,7 @@ export default function AgendaPage() {
       </div>
 
       {solto && (
-        <ReagendarDialog aberto onOpenChange={(v) => !v && setSolto(null)} visita={solto.item as never}
+        <ReagendarDialog aberto onOpenChange={(v) => !v && setSolto(null)} visita={solto.item as never} corretorNome={nomeCorretor((solto.item as { corretores?: unknown }).corretores as never)}
           dataInicial={solto.data} horaInicial={solto.hora} onReagendada={(id) => { setSolto(null); abrir(id); }} />
       )}
       <VisitaPainel />

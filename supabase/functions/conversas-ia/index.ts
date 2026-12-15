@@ -139,6 +139,10 @@ function instrucoes() {
     'cliente no CRM em dia: o que você preencher é gravado automaticamente, por isso a precisão vale mais que a quantidade.',
     `Agora: ${agora()} (horário de Fortaleza).`,
     'Regras:',
+    '- PRIMEIRO decida "tipo_contato": nem toda conversa é com cliente. As linhas marcadas "CLIENTE" são só quem está do outro lado',
+    '  da conversa, que pode ser um corretor, um fornecedor, um parceiro ou alguém da equipe. Julgue pelo ASSUNTO da conversa inteira:',
+    '  se ninguém fala em comprar, investir ou conhecer um imóvel para si e o assunto é trabalho (campanhas, anúncios, saldo, orçamento,',
+    '  nota fiscal, parceria, tabela para revenda, cadastro de corretor, suporte de construtora), não é cliente.',
     '- Use somente o que está escrito na conversa. Nunca invente renda, prazo ou interesse. Na dúvida, null.',
     '- Linhas marcadas "MENSAGEM AUTOMÁTICA" são modelos enviados pelo sistema (confirmação de visita, lembretes, apresentação do corretor).',
     '  Elas NÃO mostram intenção nem decisão de ninguém: nunca as use como evidência de etapa, status, sinal de compra ou venda fechada.',
@@ -273,6 +277,8 @@ async function aplicar(db: SupabaseClient, chave: string, c: Conversa, res: NonN
         await db.from('conversas').update({ resumo_ia: a.resumo.slice(0, 600), ia_falta: null }).eq('id', c.id);
         return { conversa: c.id, nao_cliente: a.tipo_contato, ...(marca as Record<string, unknown>) };
       }
+    } else {
+      console.warn('não cliente sem prova conferida', c.id, a.tipo_contato, prova.slice(0, 120));
     }
   }
   // Sinal de compra só vale se o cliente escreveu alguma coisa na conversa
@@ -388,7 +394,10 @@ async function aplicar(db: SupabaseClient, chave: string, c: Conversa, res: NonN
     await alertar(db, c, 'contato_pessoal', `${nome}: possível contato fora do número da MeMude`,
       a.contato_pessoal?.motivo || `Mensagem de ${regra?.autor_nome ?? 'quem atende'}: "${(regra?.texto ?? '').slice(0, 160)}"`);
   }
-  return { conversa: c.id, ficha: (ficha?.aplicados ?? []).map((m) => CAMPOS_FICHA[m.campo] ?? m.campo), busca: Boolean(a.busca_imovel), imoveis, erroImoveis };
+  return {
+    conversa: c.id, contato: a.tipo_contato, ...(a.tipo_contato !== 'cliente' ? { prova: a.tipo_contato_prova } : {}),
+    ficha: (ficha?.aplicados ?? []).map((m) => CAMPOS_FICHA[m.campo] ?? m.campo), busca: Boolean(a.busca_imovel), imoveis, erroImoveis,
+  };
 }
 
 Deno.serve(async (req) => {

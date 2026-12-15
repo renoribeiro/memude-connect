@@ -28,6 +28,7 @@ import { TransferirDialog } from './TransferirDialog';
 import { EtiquetasDaConversa } from './Etiquetas';
 import { VincularLead } from './VincularLead';
 import { BotaoAgendarTarefa } from '@/components/comercial/AgendarTarefaDialog';
+import { TipoContato } from './TipoContato';
 
 const ICONE: Record<string, typeof Sparkles> = { crm: ClipboardList, etapa: MoveRight, lembrete: AlarmClock, empreendimento: Building2, resposta: Sparkles };
 const ROTULO_CAMPO: Record<string, string> = {
@@ -254,6 +255,9 @@ export function PainelCliente({ conversaId, equipe, aoGerenciarEtiquetas }: {
 
       {/* Etiquetas são só da equipe: o corretor parceiro não vê */}
       {equipe && <EtiquetasDaConversa conversaId={conversaId} aoGerenciar={aoGerenciarEtiquetas} />}
+
+      {/* Só cliente vai para Leads: corretor, equipe, fornecedor e parceiro ficam só nas Conversas */}
+      {equipe && !(conv as { anotacoes?: boolean }).anotacoes && <TipoContato conversaId={conversaId} />}
 
       {/* Corretor: etapa atual; à mão só Documentação e Sem interesse (o resto anda sozinho, igual à tela Clientes) */}
       {!equipe && (

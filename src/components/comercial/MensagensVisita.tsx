@@ -33,10 +33,34 @@ function useAutomaticas(visitaId: string) {
   });
 }
 
+/** Aviso da visita no grupo da equipe (sai sozinho quando a visita fica agendada). */
+interface AvisoGrupo { status: string; template: string | null; enviado_em: string | null; erro: string | null }
+function useAvisoGrupo(visitaId: string) {
+  return useQuery({
+    queryKey: ['comercial', 'aviso-grupo', visitaId],
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      // Tabela nova (fora dos tipos gerados): consulta sem tipagem
+      const tabela = (supabase as unknown as { from: (t: string) => { select: (c: string) => { eq: (k: string, v: string) => { maybeSingle: () => Promise<{ data: unknown; error: unknown }> } } } }).from('visita_grupo_avisos');
+      const { data, error } = await tabela.select('status, template, enviado_em, erro').eq('visita_id', visitaId).maybeSingle();
+      if (error) return null;
+      return data as unknown as AvisoGrupo | null;
+    },
+  });
+}
+
+/** O aviso do grupo vira o mesmo selo do envio automático ao cliente. */
+function comoAuto(g: AvisoGrupo | null | undefined, chave: string): Auto | undefined {
+  if (!g || (g.template && g.template !== chave) || (!g.template && chave !== 'msg4')) return undefined;
+  const status = g.status === 'enviado' ? 'enviada' : g.status === 'erro' ? 'erro' : g.status === 'cancelado' ? 'cancelada' : 'enviando';
+  return { template: chave, status, enviar_em: new Date().toISOString(), enviada_em: g.enviado_em, erro: g.erro };
+}
+
 function SeloAuto({ a }: { a?: Auto }) {
   if (!a) return null;
   if (a.status === 'enviada') return <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary"><Send className="h-3 w-3" />Enviada sozinha {formatarDataHora(a.enviada_em)}</span>;
-  if (a.status === 'agendada' || a.status === 'enviando') return <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground"><Clock className="h-3 w-3" />Sai sozinha {formatarDataHora(a.enviar_em)}</span>;
+  if (a.status === 'agendada') return <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground"><Clock className="h-3 w-3" />Sai sozinha {formatarDataHora(a.enviar_em)}</span>;
+  if (a.status === 'enviando') return <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground"><Clock className="h-3 w-3" />Saindo sozinha</span>;
   if (a.status === 'erro') return <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[11px] font-semibold text-destructive">Envio automático falhou: envie à mão</span>;
   if (a.erro === 'Envio automático desligado') return <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">Envio automático desligado</span>;
   return null;
@@ -51,6 +75,7 @@ export function MensagensVisita({ visitaId, liberados, dados, telefones, usadas 
 }) {
   const { data: templates = [], isLoading } = useTemplates();
   const { data: automaticas } = useAutomaticas(visitaId);
+  const { data: avisoGrupo } = useAvisoGrupo(visitaId);
   const atual = momentoAtual(liberados);
   const [abertos, setAbertos] = useState<Set<Momento>>(() => new Set(atual ? [atual] : []));
 
@@ -86,7 +111,7 @@ export function MensagensVisita({ visitaId, liberados, dados, telefones, usadas 
               {lista.map((t) => (
                 <CartaoMensagem key={t.id} visitaId={visitaId} chave={t.chave} nome={t.nome.replace(/^Visita · /, '')}
                   destino={t.destino} texto={renderizar(t.conteudo, dados)} telefones={telefones} usada={usadas.has(t.chave)}
-                  auto={t.destino === 'cliente' ? automaticas?.get(t.chave) : undefined} />
+                  auto={t.destino === 'cliente' ? automaticas?.get(t.chave) : t.destino === 'grupo' ? comoAuto(avisoGrupo, t.chave) : undefined} />
               ))}
             </CollapsibleContent>
           </Collapsible>

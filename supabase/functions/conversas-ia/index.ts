@@ -79,7 +79,7 @@ const ESQUEMA = {
     type: 'object',
     additionalProperties: false,
     required: ['resumo', 'falta', 'temperatura', 'etapa', 'status_crm', 'qualificacao', 'evidencias', 'resposta', 'lembrete', 'busca_imovel',
-      'sinal_compra', 'contato_pessoal', 'tipo_contato', 'tipo_contato_prova'],
+      'sinal_compra', 'contato_pessoal'],
     properties: {
       resumo: { type: 'string', description: 'Até 2 frases: quem é o cliente, o que busca e em que pé está.' },
       falta: { ...nulo('string'), description: 'O que falta para a venda avançar (1 frase curta) ou null.' },
@@ -107,17 +107,58 @@ const ESQUEMA = {
       busca_imovel: nulo('string'),
       sinal_compra: { type: 'object', additionalProperties: false, required: ['ha', 'motivo'], properties: { ha: { type: 'boolean' }, motivo: { type: 'string' } } },
       contato_pessoal: { type: 'object', additionalProperties: false, required: ['ha', 'motivo'], properties: { ha: { type: 'boolean' }, motivo: { type: 'string' } } },
-      tipo_contato: { type: 'string', enum: TIPOS_CONTATO },
-      tipo_contato_prova: { ...nulo('string'), description: 'Trecho literal da conversa (até 120 caracteres) que mostra que NÃO é cliente; null se cliente.' },
     },
   },
 };
+
+// Pergunta separada, curta e neutra: quem é o contato? (só para lead criado sozinho pelas Conversas e ainda sem tipo)
+const ESQUEMA_CONTATO = {
+  name: 'tipo_contato',
+  strict: true,
+  schema: {
+    type: 'object', additionalProperties: false, required: ['tipo', 'prova'],
+    properties: {
+      tipo: { type: 'string', enum: TIPOS_CONTATO },
+      prova: { type: 'string', description: 'Trecho copiado literalmente de uma mensagem (até 120 caracteres) que mostra o tipo; "" se cliente.' },
+    },
+  },
+};
+
+function instrucoesContato() {
+  return [
+    'A MeMude é uma imobiliária de Fortaleza que vende imóveis na planta. Leia a conversa de WhatsApp e diga QUEM É o contato',
+    '(a pessoa do outro lado, nas linhas "CONTATO"; as linhas "MEMUDE" são a equipe).',
+    '- "cliente": quer comprar, investir, alugar ou saber de imóvel para si; ou ainda não disse o assunto.',
+    '- "corretor": corretor de imóveis ou imobiliária: oferece parceria, imóvel de terceiro ou cliente, quer se cadastrar para trabalhar',
+    '  com a MeMude, pede tabela ou material para revender, divulga campanha de vendas para corretores.',
+    '- "equipe": alguém da própria MeMude ou da família/sócios tratando de assunto interno da empresa.',
+    '- "fornecedor": presta serviço ou vende produto para a MeMude: tráfego pago, campanhas, marketing, gráfica, sistema, fotografia,',
+    '  contabilidade, brindes; fala de orçamento, saldo, nota fiscal, CNPJ, cobrança de serviço.',
+    '- "parceiro": construtora, incorporadora, banco, correspondente bancário, cartório, investidor, suporte de construtora.',
+    '- "outro": engano, spam, golpe, assunto pessoal sem relação com imóveis.',
+    'Decida pelo assunto da conversa inteira. Se não for "cliente", copie em "prova" um trecho EXATO de uma mensagem que mostre isso',
+    '(sem resumir nem corrigir). Se houver qualquer sinal de interesse em comprar imóvel para si, é "cliente".',
+  ].join('\n');
+}
+
+async function classificarContato(chave: string, linhas: string[]): Promise<{ tipo: (typeof TIPOS_CONTATO)[number]; prova: string } | null> {
+  const r = await fetch(`${OPENAI}/chat/completions`, {
+    method: 'POST', headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(30_000),
+    body: JSON.stringify({
+      model: MODELO, temperature: 0, max_tokens: 120,
+      response_format: { type: 'json_schema', json_schema: ESQUEMA_CONTATO },
+      messages: [{ role: 'system', content: instrucoesContato() }, { role: 'user', content: linhas.join('\n') }],
+    }),
+  });
+  if (!r.ok) throw new Error(`openai ${r.status}`);
+  const txt = (await r.json() as { choices?: Array<{ message?: { content?: string } }> }).choices?.[0]?.message?.content;
+  return txt ? JSON.parse(txt) : null;
+}
 
 interface Analise {
   resumo: string; falta: string | null; temperatura: 'quente' | 'morno' | 'frio'; etapa: string | null; status_crm: string | null;
   qualificacao: Record<string, string | null>; evidencias: Record<string, string | null>; resposta: string | null; lembrete: { atividade: string; quando: string } | null;
   busca_imovel: string | null; sinal_compra: { ha: boolean; motivo: string }; contato_pessoal: { ha: boolean; motivo: string };
-  tipo_contato: (typeof TIPOS_CONTATO)[number]; tipo_contato_prova: string | null;
 }
 
 interface Conversa { id: string; lead_id: string | null; etapa: string; dono_id: string | null; dono_papel: string; nome_contato: string | null; telefone: string }
@@ -139,10 +180,6 @@ function instrucoes() {
     'cliente no CRM em dia: o que você preencher é gravado automaticamente, por isso a precisão vale mais que a quantidade.',
     `Agora: ${agora()} (horário de Fortaleza).`,
     'Regras:',
-    '- PRIMEIRO decida "tipo_contato": nem toda conversa é com cliente. As linhas marcadas "CLIENTE" são só quem está do outro lado',
-    '  da conversa, que pode ser um corretor, um fornecedor, um parceiro ou alguém da equipe. Julgue pelo ASSUNTO da conversa inteira:',
-    '  se ninguém fala em comprar, investir ou conhecer um imóvel para si e o assunto é trabalho (campanhas, anúncios, saldo, orçamento,',
-    '  nota fiscal, parceria, tabela para revenda, cadastro de corretor, suporte de construtora), não é cliente.',
     '- Use somente o que está escrito na conversa. Nunca invente renda, prazo ou interesse. Na dúvida, null.',
     '- Linhas marcadas "MENSAGEM AUTOMÁTICA" são modelos enviados pelo sistema (confirmação de visita, lembretes, apresentação do corretor).',
     '  Elas NÃO mostram intenção nem decisão de ninguém: nunca as use como evidência de etapa, status, sinal de compra ou venda fechada.',
@@ -166,22 +203,15 @@ function instrucoes() {
     '- "busca_imovel": descreva o imóvel que o cliente procura (bairro, quartos, faixa de preço) se ele disse; senão null.',
     '- "sinal_compra": true se o cliente demonstrou intenção forte (pediu proposta, simulação, documentação, reserva, "quero fechar").',
     '- "contato_pessoal": true se quem atende pediu para o cliente falar em outro número/WhatsApp pessoal ou passou contato pessoal.',
-    '- "tipo_contato": quem é a pessoa do outro lado. "cliente" = quer comprar, investir ou saber de imóvel (ou ainda não disse o',
-    '  assunto). "corretor" = corretor de imóveis ou imobiliária (oferece parceria, imóvel de terceiro ou cliente, pede tabela para revender).',
-    '  "equipe" = alguém da própria MeMude falando de trabalho interno. "fornecedor" = vende serviço ou produto para a MeMude (gráfica,',
-    '  marketing, tráfego, sistema, fotografia, brindes). "parceiro" = construtora, incorporadora, banco/correspondente, cartório,',
-    '  investidor ou outro stakeholder do negócio. "outro" = engano, spam, cobrança, assunto pessoal. NA DÚVIDA, "cliente".',
-    '- "tipo_contato_prova": se não for "cliente", copie o trecho exato que mostra isso (ex.: "sou corretor da imobiliária X",',
-    '  "segue o orçamento da gráfica"); se for "cliente", null.',
   ].join('\n');
 }
 
-async function analisar(db: SupabaseClient, chave: string, c: Conversa) {
+async function analisar(db: SupabaseClient, chave: string, c: Conversa, pularTipo = false) {
   const [{ data: msgs }, { data: lead }] = await Promise.all([
     db.from('mensagens').select('id, direcao, tipo, texto, transcricao, autor_nome, origem, criado_em')
       .eq('conversa_id', c.id).neq('tipo', 'reacao').order('criado_em', { ascending: false }).limit(40),
     c.lead_id
-      ? db.from('leads').select('nome, status_atendimento, qualificacao, empreendimentos(nome)').eq('id', c.lead_id).maybeSingle()
+      ? db.from('leads').select('nome, status_atendimento, qualificacao, origem, created_by, empreendimentos(nome)').eq('id', c.lead_id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
   // Mensagens enviadas pelo sistema (modelos da visita) não contam como conversa
@@ -194,6 +224,26 @@ async function analisar(db: SupabaseClient, chave: string, c: Conversa) {
     return `${hora(m.criado_em)} ${quem}: ${conteudo}`.slice(0, 1200);
   });
   if (!linhas.length) return null;
+  const textosAutomaticos = (msgs ?? []).filter((m) => automaticas.has(m.id)).map((m) => normalizar(m.texto ?? ''));
+  // Mensagens de verdade (sem as automáticas), para conferir que cada prova da IA existe mesmo e quem a escreveu
+  const conversa = (msgs ?? []).filter((m) => !automaticas.has(m.id))
+    .map((m) => ({ direcao: m.direcao as string, txt: soPalavras(m.texto ?? m.transcricao ?? '') })).filter((m) => m.txt);
+
+  // Lead criado sozinho pelas Conversas: antes da análise de venda, pergunta quem é o contato
+  const auto = lead as { origem?: string | null; created_by?: string | null } | null;
+  if (!pularTipo && auto && auto.origem === 'conversas' && !auto.created_by) {
+    const neutras = [...(msgs ?? [])].reverse().filter((m) => m.direcao !== 'nota' && !automaticas.has(m.id)).map((m) =>
+      `${m.direcao === 'entrada' ? 'CONTATO' : 'MEMUDE'}: ${m.texto ?? (m.transcricao ? `[áudio] ${m.transcricao}` : `[${m.tipo}]`)}`.slice(0, 800));
+    const tipo = neutras.some((l) => l.startsWith('CONTATO')) ? await classificarContato(chave, neutras).catch(() => null) : null;
+    if (tipo && tipo.tipo !== 'cliente') {
+      const prova = (tipo.prova ?? '').trim().replace(/^["'“”]+|["'“”]+$/g, '').trim();
+      const chaveProva = soPalavras(prova);
+      if (chaveProva.length >= 8 && conversa.some((m) => m.txt.includes(chaveProva))) {
+        return { naoCliente: { tipo: tipo.tipo, prova } } as const;
+      }
+      console.warn('não cliente sem prova conferida', c.id, tipo.tipo, prova.slice(0, 120));
+    }
+  }
   const ultima = (msgs ?? []).find((m) => m.direcao !== 'nota');
   const ficha = lead
     ? `Ficha atual — nome: ${lead.nome}; status: ${lead.status_atendimento ?? '—'}; empreendimento: ${(lead.empreendimentos as { nome?: string } | null)?.nome ?? '—'}; qualificação: ${JSON.stringify(lead.qualificacao ?? {})}`
@@ -216,10 +266,6 @@ async function analisar(db: SupabaseClient, chave: string, c: Conversa) {
   const corpo = await r.json() as { choices?: Array<{ message?: { content?: string; refusal?: string } }> };
   const txt = corpo.choices?.[0]?.message?.content;
   if (!txt) return null;
-  const textosAutomaticos = (msgs ?? []).filter((m) => automaticas.has(m.id)).map((m) => normalizar(m.texto ?? ''));
-  // Mensagens de verdade (sem as automáticas), para conferir que cada prova da IA existe mesmo e quem a escreveu
-  const conversa = (msgs ?? []).filter((m) => !automaticas.has(m.id))
-    .map((m) => ({ direcao: m.direcao as string, txt: soPalavras(m.texto ?? m.transcricao ?? '') })).filter((m) => m.txt);
   return { a: JSON.parse(txt) as Analise, lead, clienteEsperando: ultima?.direcao === 'entrada', msgs: msgs ?? [], textosAutomaticos, conversa };
 }
 
@@ -245,7 +291,7 @@ async function alertar(db: SupabaseClient, c: Conversa, tipo: 'sinal_compra' | '
   if (error && error.code !== '23505') throw error; // já existe um aberto igual
 }
 
-async function aplicar(db: SupabaseClient, chave: string, c: Conversa, res: NonNullable<Awaited<ReturnType<typeof analisar>>>) {
+async function aplicar(db: SupabaseClient, chave: string, c: Conversa, res: Exclude<NonNullable<Awaited<ReturnType<typeof analisar>>>, { naoCliente: unknown }>) {
   const { a, lead } = res;
   let imoveis = 0;
   let erroImoveis: string | null = null;
@@ -265,22 +311,6 @@ async function aplicar(db: SupabaseClient, chave: string, c: Conversa, res: NonN
     const chave = trecho ? soPalavras(trecho) : '';
     return chave ? res.conversa.find((m) => m.txt.includes(chave))?.direcao ?? null : null;
   };
-  // Não é cliente (com trecho que comprova, escrito numa mensagem de verdade): sai de Leads e a análise de venda para aqui
-  if (a.tipo_contato && a.tipo_contato !== 'cliente') {
-    const prova = typeof a.tipo_contato_prova === 'string' ? a.tipo_contato_prova.trim().replace(/^["'“”]+|["'“”]+$/g, '').trim() : '';
-    const chaveProva = soPalavras(prova);
-    const deAutomatica = prova.length >= 8 && res.textosAutomaticos.some((auto) => auto.includes(normalizar(prova)));
-    if (chaveProva.length >= 8 && !deAutomatica && res.conversa.some((m) => m.txt.includes(chaveProva))) {
-      const { data: marca, error: eMarca } = await db.rpc('ia_marcar_nao_cliente', { p_conversa: c.id, p_tipo: a.tipo_contato, p_prova: prova.slice(0, 200) });
-      if (eMarca) throw eMarca;
-      if (!(marca as { ignorado?: string } | null)?.ignorado) {
-        await db.from('conversas').update({ resumo_ia: a.resumo.slice(0, 600), ia_falta: null }).eq('id', c.id);
-        return { conversa: c.id, nao_cliente: a.tipo_contato, ...(marca as Record<string, unknown>) };
-      }
-    } else {
-      console.warn('não cliente sem prova conferida', c.id, a.tipo_contato, prova.slice(0, 120));
-    }
-  }
   // Sinal de compra só vale se o cliente escreveu alguma coisa na conversa
   if (a.sinal_compra?.ha && !res.msgs.some((m) => m.direcao === 'entrada')) a.sinal_compra.ha = false;
   await db.from('conversas').update({
@@ -394,10 +424,7 @@ async function aplicar(db: SupabaseClient, chave: string, c: Conversa, res: NonN
     await alertar(db, c, 'contato_pessoal', `${nome}: possível contato fora do número da MeMude`,
       a.contato_pessoal?.motivo || `Mensagem de ${regra?.autor_nome ?? 'quem atende'}: "${(regra?.texto ?? '').slice(0, 160)}"`);
   }
-  return {
-    conversa: c.id, contato: a.tipo_contato, ...(a.tipo_contato !== 'cliente' ? { prova: a.tipo_contato_prova } : {}),
-    ficha: (ficha?.aplicados ?? []).map((m) => CAMPOS_FICHA[m.campo] ?? m.campo), busca: Boolean(a.busca_imovel), imoveis, erroImoveis,
-  };
+  return { conversa: c.id, ficha: (ficha?.aplicados ?? []).map((m) => CAMPOS_FICHA[m.campo] ?? m.campo), busca: Boolean(a.busca_imovel), imoveis, erroImoveis };
 }
 
 Deno.serve(async (req) => {
@@ -416,8 +443,24 @@ Deno.serve(async (req) => {
     for (let i = 0; i < conversas.length; i += 4) {
       await Promise.all(conversas.slice(i, i + 4).map(async (c) => {
         try {
-          const res = await analisar(db, chave, c);
-          if (res) { detalhes.push(await aplicar(db, chave, c, res)); feitas += 1; }
+          let res = await analisar(db, chave, c);
+          const nc = res?.naoCliente;
+          if (nc) {
+            // Não é cliente (com trecho que comprova): sai de Leads e a análise de venda nem roda
+            const { data: marca, error: eMarca } = await db.rpc('ia_marcar_nao_cliente', {
+              p_conversa: c.id, p_tipo: nc.tipo, p_prova: nc.prova.slice(0, 200),
+            });
+            if (eMarca) throw eMarca;
+            const ignorado = (marca as { ignorado?: string } | null)?.ignorado;
+            if (!ignorado) {
+              detalhes.push({ conversa: c.id, nao_cliente: nc.tipo, ...(marca as Record<string, unknown>) });
+              feitas += 1;
+              return;
+            }
+            // Marcado à mão como cliente ou lead com histórico: segue a análise de venda normal
+            res = await analisar(db, chave, c, true);
+          }
+          if (res && !res.naoCliente) { detalhes.push(await aplicar(db, chave, c, res)); feitas += 1; }
         } catch (err) {
           console.warn('análise falhou', c.id, (err as Error).message);
         }

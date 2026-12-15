@@ -1,17 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import {
-  ArrowDown, Bot, CalendarCheck, Check, CheckCircle2, ChevronDown, Clock, Copy, Hand, Loader2, PhoneCall, Send, ThumbsDown, ThumbsUp, User, UserRound, Users,
-} from 'lucide-react';
+import { CalendarCheck, Check, Clock, Copy, Loader2, PhoneCall, ThumbsDown, ThumbsUp, UserRound, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
 import { registrarUsoMensagem, useConfigComercial, useVisita } from '@/hooks/comercial/dados';
 import { useAbrirVisita } from '@/hooks/comercial/useAbrirVisita';
 import { nomeCorretor } from '@/lib/comercial/nomes';
-import { FUSO, formatarDiaSemana, formatarHora } from '@/lib/comercial/datas';
+import { formatarDiaSemana, formatarHora } from '@/lib/comercial/datas';
+import { Caminho, Etapa, Legenda, Linha, Mensagem, Passo, Selo, Seta, StatusEnvio, envioDoGrupo, useAvisoGrupo, type Envio } from './GuiaChamadoUi';
 
 /**
  * Guia do chamado manual (WhatsApp): pop-up "passo a passo" que abre para quem agendou.
@@ -24,10 +22,7 @@ export function abrirGuiaChamadoManual(visitaId: string) {
   window.dispatchEvent(new CustomEvent(EVENTO, { detail: { visitaId } }));
 }
 
-type Envio = { texto: string; status: string | null; enviar_em: string | null; enviada_em: string | null; erro: string | null };
 type Guia = Partial<Record<'msg1' | 'msg2a' | 'msg2b' | 'msg2c' | 'msg3' | 'msg4' | 'd1_corretor', Envio>>;
-
-const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: FUSO });
 
 export function GuiaChamadoManual() {
   const [visitaId, setVisitaId] = useState<string | null>(null);
@@ -55,6 +50,7 @@ function Conteudo({ visitaId, fechar }: { visitaId: string; fechar: () => void }
   const { data, isLoading } = useVisita(visitaId);
   const { data: cfg } = useConfigComercial();
   const abrirVisita = useAbrirVisita();
+  const { data: avisoGrupo, isLoading: carregandoGrupo } = useAvisoGrupo(visitaId, 8_000);
   const guia = useQuery({
     queryKey: ['comercial', 'guia-manual', visitaId],
     refetchInterval: 8_000,
@@ -76,6 +72,8 @@ function Conteudo({ visitaId, fechar }: { visitaId: string; fechar: () => void }
   const corretor = nomeCorretor((convite?.corretores ?? v.corretores) as never) || 'o corretor';
   const primeiro = corretor.split(' ')[0];
   const prazo = cfg?.prazo_aceite_min ?? 15;
+  // Aviso automático no grupo (Ajustes → "Avisar o grupo da equipe"); desligado, a MSG 4 volta a ser sua
+  const grupoAuto = (cfg as { grupo_visita_auto?: boolean } | undefined)?.grupo_visita_auto !== false;
   const m = guia.data ?? {};
   const aceitou = ['agendada', 'confirmada', 'realizada', 'no_show'].includes(v.status);
   const recusou = v.status === 'aguardando_corretor' && !convites.some((c) => !c.resposta) && convites.some((c) => c.resposta === 'recusou');
@@ -101,11 +99,7 @@ function Conteudo({ visitaId, fechar }: { visitaId: string; fechar: () => void }
         </DialogDescription>
       </DialogHeader>
 
-      <div className="flex flex-wrap gap-2 text-xs">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300 bg-sky-50 px-2.5 py-1 font-semibold text-sky-800"><Bot className="h-3.5 w-3.5" /> O Connect manda sozinho</span>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 font-semibold text-amber-900"><Hand className="h-3.5 w-3.5" /> Você faz</span>
-        <span className="text-muted-foreground">As mensagens saem pelo chip de Qualificação, assinadas com o seu nome.</span>
-      </div>
+      <Legenda nota="As mensagens saem pelo chip de Qualificação, assinadas com o seu nome." />
 
       {/* PASSO 1 */}
       <Etapa numero={1} titulo="Agora, ao agendar" feito>
@@ -134,10 +128,22 @@ function Conteudo({ visitaId, fechar }: { visitaId: string; fechar: () => void }
               </span>
             </Passo>
             <Passo quem="connect">Manda ao <strong>cliente</strong> quem é o corretor (MSG 3).</Passo>
+            {grupoAuto ? (
+            <Passo quem="connect">
+              Manda no <strong>grupo da equipe</strong> o “+1 visita agendada” (MSG 4).
+              <span className="mt-1 flex flex-wrap items-center gap-2">
+                <StatusEnvio envio={envioDoGrupo(avisoGrupo)} carregando={carregandoGrupo} semEnvio="sai quando ele aceitar" />
+                {avisoGrupo?.status === 'erro' && (
+                  <Button size="sm" variant="outline" className="h-7" disabled={!m.msg4} onClick={() => copiar('msg4', 'grupo')}><Copy /> Copiar MSG 4</Button>
+                )}
+              </span>
+            </Passo>
+            ) : (
             <Passo quem="voce">
               Copie e mande no <strong>grupo da equipe</strong> o “+1 visita agendada” (MSG 4).
               <Button size="sm" variant="outline" className="mt-1.5 h-7" disabled={!m.msg4} onClick={() => copiar('msg4', 'grupo')}><Copy /> Copiar MSG 4</Button>
             </Passo>
+            )}
           </Caminho>
           <Caminho tom="ruim" icone={ThumbsDown} titulo="Respondeu NÃO" ativo={recusou}>
             <Passo quem="connect">Registra a recusa sozinho e te avisa.</Passo>
@@ -180,106 +186,3 @@ function Conteudo({ visitaId, fechar }: { visitaId: string; fechar: () => void }
   );
 }
 
-function Etapa({ numero, titulo, selo, feito, children }: { numero: number; titulo: string; selo?: ReactNode; feito?: boolean; children: ReactNode }) {
-  return (
-    <section className="rounded-xl border bg-card p-4">
-      <header className="mb-3 flex flex-wrap items-center gap-2">
-        <span className={cn('flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold', feito ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground')}>{numero}</span>
-        <h3 className="text-base font-bold">{titulo}</h3>
-        {selo}
-      </header>
-      {children}
-    </section>
-  );
-}
-
-function Seta() {
-  return <div className="flex justify-center py-1 text-muted-foreground" aria-hidden><ArrowDown className="h-5 w-5" /></div>;
-}
-
-const TONS = {
-  ok: 'border-emerald-300 bg-emerald-50 text-emerald-900',
-  ruim: 'border-rose-300 bg-rose-50 text-rose-900',
-  espera: 'border-amber-300 bg-amber-50 text-amber-900',
-} as const;
-
-function Selo({ tom, children }: { tom: keyof typeof TONS; children: ReactNode }) {
-  return <span className={cn('rounded-full border px-2 py-0.5 text-xs font-semibold', TONS[tom])}>{children}</span>;
-}
-
-function Caminho({ tom, icone: Icone, titulo, ativo, children }: {
-  tom: keyof typeof TONS; icone: typeof ThumbsUp; titulo: string; ativo?: boolean; children: ReactNode;
-}) {
-  return (
-    <div className={cn('rounded-lg border-2 p-3', ativo ? TONS[tom] : 'border-border bg-background')}>
-      <p className={cn('mb-2 flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm font-bold', TONS[tom])}>
-        <Icone className="h-4 w-4" /> {titulo}
-        {ativo && <CheckCircle2 className="ml-auto h-4 w-4" aria-label="É este" />}
-      </p>
-      <ol className="space-y-2">{children}</ol>
-    </div>
-  );
-}
-
-function Quem({ quem }: { quem: 'connect' | 'voce' }) {
-  return quem === 'connect'
-    ? <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-700" title="O Connect manda sozinho"><Bot className="h-3.5 w-3.5" /></span>
-    : <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-800" title="Você faz"><Hand className="h-3.5 w-3.5" /></span>;
-}
-
-function Passo({ quem, children }: { quem: 'connect' | 'voce'; children: ReactNode }) {
-  return <li className="flex gap-2 text-sm leading-snug"><Quem quem={quem} /><div className="min-w-0">{children}</div></li>;
-}
-
-function Linha({ quem, icone: Icone, children }: { quem: 'connect' | 'voce'; icone: typeof User; children: ReactNode }) {
-  return (
-    <li className={cn('flex gap-2 rounded-lg border p-2.5 text-sm leading-snug', quem === 'connect' ? 'border-sky-200 bg-sky-50/60' : 'border-amber-200 bg-amber-50/60')}>
-      <Quem quem={quem} /><Icone className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /><div className="min-w-0">{children}</div>
-    </li>
-  );
-}
-
-function StatusEnvio({ envio, carregando }: { envio?: Envio; carregando: boolean }) {
-  if (carregando) return <span className="text-xs text-muted-foreground">conferindo…</span>;
-  if (!envio?.status) return <span className="text-xs text-muted-foreground">ainda não programada</span>;
-  if (envio.status === 'enviada') {
-    return <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" /> Enviada{envio.enviada_em ? ` às ${hora(envio.enviada_em)}` : ''}</span>;
-  }
-  if (envio.status === 'agendada') {
-    const futura = envio.enviar_em && new Date(envio.enviar_em).getTime() > Date.now() + 60_000;
-    return <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-700"><Send className="h-3.5 w-3.5" /> {futura ? `Programada para ${hora(envio.enviar_em!)}` : 'Saindo agora…'}</span>;
-  }
-  if (envio.status === 'cancelada') return <span className="text-xs text-muted-foreground">Cancelada</span>;
-  return <span className="text-xs font-semibold text-rose-700">Não saiu: copie e mande você{envio.erro ? ` (${envio.erro.slice(0, 60)})` : ''}</span>;
-}
-
-function Mensagem({ para, nome, titulo, envio, carregando, quando, onCopiar }: {
-  para: 'cliente' | 'corretor'; nome?: string; titulo: string; envio?: Envio; carregando: boolean; quando: string; onCopiar: () => void;
-}) {
-  const [ver, setVer] = useState(false);
-  return (
-    <div className="rounded-lg border border-sky-200 bg-sky-50/60 p-3">
-      <div className="mb-1 flex items-center gap-2">
-        <span className={cn('inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-bold uppercase', para === 'cliente' ? 'bg-violet-100 text-violet-800' : 'bg-teal-100 text-teal-800')}>
-          {para === 'cliente' ? <UserRound className="h-3.5 w-3.5" /> : <User className="h-3.5 w-3.5" />}
-          Para o {para}{nome ? ` · ${nome}` : ''}
-        </span>
-        <Quem quem="connect" />
-      </div>
-      <p className="text-sm font-semibold">{titulo}</p>
-      <p className="text-xs text-muted-foreground">{quando}</p>
-      <div className="mt-1.5 flex flex-wrap items-center gap-2">
-        <StatusEnvio envio={envio} carregando={carregando} />
-        <button type="button" className="ml-auto inline-flex items-center gap-0.5 text-xs font-medium text-primary hover:underline" onClick={() => setVer((x) => !x)}>
-          {ver ? 'Esconder' : 'Ver a mensagem'} <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', ver && 'rotate-180')} />
-        </button>
-      </div>
-      {ver && envio?.texto && (
-        <div className="mt-2 space-y-2">
-          <pre className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-lg rounded-tl-none bg-[#dcf8c6] p-2.5 font-sans text-xs text-neutral-900 shadow-sm">{envio.texto}</pre>
-          <Button size="sm" variant="outline" className="h-7" onClick={onCopiar}><Copy /> Copiar</Button>
-        </div>
-      )}
-    </div>
-  );
-}

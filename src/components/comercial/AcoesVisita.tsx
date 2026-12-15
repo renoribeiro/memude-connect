@@ -16,6 +16,7 @@ import { formatarData, formatarDataHora, hojeISO, inicioVisita, relativo } from 
 import { SeletorCorretor, type CorretorEscolhido } from './SeletorCorretor';
 import { ComoFoiVisitaEquipe } from './ComoFoiVisitaEquipe';
 import { abrirGuiaChamadoManual } from './GuiaChamadoManual';
+import { abrirGuiaChamadoApp } from './GuiaChamadoApp';
 
 export type Visita = {
   id: string; status: string; data_visita: string; horario_visita: string; empreendimento_id: string | null;
@@ -106,6 +107,7 @@ export function AcoesVisita({ visita, convites, tarefas, onMensagens, manual = f
                 </span>
               ) : atrasado && <span className="mt-1 block font-semibold text-rose-700">Sem resposta há {minutos} min: troque de corretor.</span>}
             </p>
+            <Button variant="outline" size="sm" className="w-fit" onClick={() => abrirGuiaChamadoApp(visita.id)}><ListChecks /> Acompanhar o chamado</Button>
             {respostaPorFora ? botoes : (
               <button type="button" onClick={() => setRespostaPorFora(true)} className="text-xs font-medium text-muted-foreground underline-offset-2 hover:underline">
                 Ele respondeu por telefone ou WhatsApp? Registrar a resposta

@@ -15,6 +15,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/s
 import Logo from '@/components/ui/logo';
 import { NotificationSystem } from "@/components/notifications/NotificationSystem";
 import { GuiaChamadoManual } from "@/components/comercial/GuiaChamadoManual";
+import { GuiaChamadoApp } from "@/components/comercial/GuiaChamadoApp";
 import ThemeToggle from '@/components/layout/ThemeToggle';
 import { MenuLateral } from './MenuLateral';
 import { BalaoSugestoes } from './BalaoSugestoes';
@@ -88,6 +89,7 @@ const DashboardLayout = ({ children, telaCheia = false }: DashboardLayoutProps) 
               <ThemeToggle />
               <NotificationSystem />
               <GuiaChamadoManual />
+              <GuiaChamadoApp />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" className="relative h-8 w-8 rounded-full" aria-label="Menu de perfil do usuário">

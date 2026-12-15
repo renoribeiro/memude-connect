@@ -16,6 +16,9 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 
 const MIN_PASSWORD_LENGTH = 12;
+// Mesma regra do servidor (Supabase): letra minúscula, letra maiúscula e número
+const REGRA_SENHA = 'pelo menos 12 caracteres, com letra maiúscula, letra minúscula e número';
+const senhaForte = (s: string) => s.length >= MIN_PASSWORD_LENGTH && /[a-z]/.test(s) && /[A-Z]/.test(s) && /\d/.test(s);
 
 export default function ResetPasswordPage() {
   const navigate = useNavigate();
@@ -64,10 +67,10 @@ export default function ResetPasswordPage() {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (password.length < MIN_PASSWORD_LENGTH) {
+    if (!senhaForte(password)) {
       toast({
-        title: 'Senha muito curta',
-        description: `Use pelo menos ${MIN_PASSWORD_LENGTH} caracteres.`,
+        title: 'Senha fraca',
+        description: `Use ${REGRA_SENHA}.`,
         variant: 'destructive',
       });
       return;
@@ -82,12 +85,21 @@ export default function ResetPasswordPage() {
 
     setSaving(true);
     try {
-      if (tokenHash) {
+      // O código do link vale uma vez: se a senha for recusada depois de usá-lo, a nova tentativa
+      // aproveita a mesma sessão (marcada nesta aba) em vez de pedir o código de novo.
+      const marca = tokenHash ? `memude:link-usado:${tokenHash}` : '';
+      if (tokenHash && !sessionStorage.getItem(marca)) {
         const { error: otpError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
         if (otpError) throw new Error('Este link já foi usado ou expirou. Peça um link novo para a equipe da MeMude.');
+        sessionStorage.setItem(marca, '1');
       }
       const { error } = await supabase.auth.updateUser({ password });
-      if (error) throw error;
+      if (error) {
+        throw new Error(/at least one character|weak|should contain/i.test(error.message)
+          ? `Senha fraca. Use ${REGRA_SENHA}.`
+          : /same/i.test(error.message) ? 'A senha nova precisa ser diferente da anterior.' : error.message);
+      }
+      if (marca) sessionStorage.removeItem(marca);
 
       await supabase.auth.signOut();
       toast({
@@ -118,7 +130,7 @@ export default function ResetPasswordPage() {
           <CardHeader>
             <CardTitle className="text-[26px] font-extrabold tracking-[-0.02em]">Redefinir senha</CardTitle>
             <CardDescription>
-              Crie uma senha forte com pelo menos {MIN_PASSWORD_LENGTH} caracteres.
+              Crie uma senha com {REGRA_SENHA}.
             </CardDescription>
           </CardHeader>
           <CardContent>

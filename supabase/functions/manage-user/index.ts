@@ -7,7 +7,7 @@ import {
 } from '../_shared/security.ts';
 
 type AppRole = 'admin' | 'sdr' | 'closer' | 'corretor' | 'cliente';
-type ManageAction = 'update' | 'delete' | 'toggle_active' | 'list';
+type ManageAction = 'update' | 'delete' | 'toggle_active' | 'list' | 'link_acesso';
 
 interface ManageUserRequest {
   action?: ManageAction;
@@ -31,6 +31,13 @@ class ErroUsuario extends Error {
   constructor(public status: number, message: string) {
     super(message);
   }
+}
+
+// Para onde o link de criar senha leva (só os endereços do próprio Connect)
+const ORIGENS_SENHA = ['https://core.memudecore.com.br', 'https://memude-connect.vercel.app'];
+function destinoSenha(req: Request): string {
+  const origem = req.headers.get('origin') ?? '';
+  return `${ORIGENS_SENHA.includes(origem) ? origem : ORIGENS_SENHA[0]}/reset-password`;
 }
 
 function isUuid(value: unknown): value is string {
@@ -58,7 +65,7 @@ Deno.serve(async (req) => {
   try {
     const body = await readJson<ManageUserRequest>(req, 16 * 1024);
     const action = body.action;
-    if (!action || !['list', 'update', 'toggle_active', 'delete'].includes(action)) {
+    if (!action || !['list', 'update', 'toggle_active', 'delete', 'link_acesso'].includes(action)) {
       return jsonResponse(req, { error: 'Ação inválida' }, 400);
     }
 
@@ -188,6 +195,30 @@ Deno.serve(async (req) => {
       }
 
       return jsonResponse(req, { success: true });
+    }
+
+    // Link de criar senha, gerado pelo admin e enviado por ele (ex.: WhatsApp). Não manda e-mail, então não esbarra
+    // no limite de envios por hora. O link entra na conta da pessoa: só admin gera, e cada link novo anula o anterior.
+    if (action === 'link_acesso') {
+      if (userId === access.userId) {
+        throw new ErroUsuario(409, 'Para a sua própria conta, use "Esqueci minha senha" na tela de entrada.');
+      }
+      const { data: alvo, error: alvoError } = await access.supabase.auth.admin.getUserById(userId);
+      if (alvoError || !alvo?.user?.email) throw new ErroUsuario(404, 'Usuário não encontrado');
+      const bloqueadoAte = (alvo.user as { banned_until?: string | null }).banned_until;
+      if (bloqueadoAte && new Date(bloqueadoAte).getTime() > Date.now()) {
+        throw new ErroUsuario(409, 'Este usuário está desativado. Ative primeiro e depois gere o link.');
+      }
+      const { data: gerado, error: linkError } = await access.supabase.auth.admin.generateLink({
+        type: 'recovery',
+        email: alvo.user.email,
+        options: { redirectTo: destinoSenha(req) },
+      });
+      if (linkError) throw linkError;
+      const link = gerado?.properties?.action_link;
+      if (!link) throw new Error('Link de acesso vazio');
+      console.info('Link de acesso gerado', { por: access.userId, para: userId });
+      return jsonResponse(req, { success: true, link, email: alvo.user.email });
     }
 
     if (userId === access.userId) {

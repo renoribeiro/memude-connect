@@ -10,7 +10,7 @@ import { boletimDiario, relatorioSemanal, resumoDiarioWhatsapp } from './modelos
 import { AVISOS, textoMeta, textoParados, textoRemarcar, type Aviso, type Meta, type Parado, type Remarcar } from './avisos.ts';
 
 type Acao = 'enviar' | 'previa' | 'teste' | 'diagnostico' | 'enviar_dia';
-interface Corpo { relatorio?: string; acao?: Acao; canal?: 'email' | 'whatsapp'; dia?: string; aviso?: Aviso | 'chips' }
+interface Corpo { relatorio?: string; acao?: Acao; canal?: 'email' | 'whatsapp'; dia?: string; aviso?: Aviso | 'chips' | 'visita_grupo' }
 interface Config {
   id: 'diario' | 'semanal'; ativo: boolean; dias_semana: number[]; destinatarios: string[];
   enviar_email: boolean; enviar_whatsapp: boolean; whatsapp_destino: string | null; evolution_instance_id: string | null;
@@ -218,6 +218,33 @@ async function tratarAviso(db: SupabaseClient, aviso: Aviso, acao: Acao, interno
   return { aviso, enviado: true, itens: m.itens };
 }
 
+// ===== Visita agendada no grupo (MSG 4 — grupo; reagendamento: "VISITA REAGENDADA") =====
+// O banco enfileira quando a visita fica agendada (gatilho em visitas) e chama esta ação na hora; se o chip estiver fora,
+// a checagem dos chips (a cada 5 min) tenta de novo. Sai pelo chip do resumo diário ou, se ele cair, pelo outro.
+async function enviarVisitasGrupo(db: SupabaseClient) {
+  const { data: fila, error } = await db.rpc('visita_grupo_reivindicar', { p_limite: 10 });
+  if (error) throw error;
+  const itens = (fila ?? []) as { id: number; texto: string; template: string }[];
+  if (!itens.length) return { enviados: 0 };
+  const { data: cfg } = await db.from('relatorios_automaticos').select('*').eq('id', 'diario').maybeSingle();
+  let enviados = 0;
+  const erros: string[] = [];
+  for (const it of itens) {
+    try {
+      if (!cfg?.whatsapp_destino) throw new Error('Grupo do WhatsApp não configurado (Relatórios › Diário)');
+      // No grupo, visita online aparece curta (o texto do cliente fala do link da reunião)
+      const texto = it.texto.replace(/^Local: online[^\n]*/im, 'Local: Online (videochamada)');
+      await enviarWhatsapp(db, cfg as Config, texto);
+      await db.rpc('visita_grupo_resultado', { p_id: it.id, p_erro: null });
+      enviados += 1;
+    } catch (e) {
+      erros.push(curto(e));
+      await db.rpc('visita_grupo_resultado', { p_id: it.id, p_erro: curto(e) });
+    }
+  }
+  return { enviados, erros };
+}
+
 // ===== Queda de chip (URGENTE) =====
 // A cada 5 min: consulta cada chip ativo na Evolution. A queda só vale na 2ª checagem seguida (evita alarme falso).
 // Um chip fora: o outro manda URGENTE no grupo (e avisa quando voltar). Todos fora: notificação URGENTE para a equipe.
@@ -320,6 +347,10 @@ async function verificarChips(db: SupabaseClient) {
     await db.from('chip_quedas').update({ avisado_tela_em: new Date().toISOString() }).in('id', confirmadas.map((x) => x.q.id));
     resultado.notificacoes = n;
   }
+  // Reenvia avisos de visita ao grupo que ficaram para trás (chip estava fora)
+  if (noAr.length) {
+    try { resultado.visitas_grupo = await enviarVisitasGrupo(db); } catch (err) { resultado.visitas_grupo = `erro: ${curto(err)}`; }
+  }
   return resultado;
 }
 
@@ -362,6 +393,10 @@ Deno.serve(async (req) => {
     const db = acesso.servico;
 
     if (acao === 'diagnostico') return json(req, await diagnostico(db));
+    if (corpo.aviso === 'visita_grupo') {
+      if (acao !== 'enviar') throw new ErroHttp(400, 'Ação inválida para o aviso de visita');
+      return json(req, await enviarVisitasGrupo(db));
+    }
     if (corpo.aviso === 'chips') {
       if (acao !== 'enviar') throw new ErroHttp(400, 'Ação inválida para a checagem dos chips');
       return json(req, await verificarChips(db));

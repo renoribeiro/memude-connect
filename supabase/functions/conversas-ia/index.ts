@@ -69,6 +69,9 @@ async function transcrever(db: SupabaseClient, chave: string) {
 const nulo = (tipos: string[] | string) => ({ type: [...(Array.isArray(tipos) ? tipos : [tipos]), 'null'] });
 const enumNulo = (valores: string[]) => ({ type: ['string', 'null'], enum: [...valores, null] });
 
+// Quem está do outro lado: só "cliente" vira lead; os outros saem da lista de Leads (a conversa continua nas Conversas)
+const TIPOS_CONTATO = ['cliente', 'corretor', 'equipe', 'fornecedor', 'parceiro', 'outro'] as const;
+
 const ESQUEMA = {
   name: 'analise_conversa',
   strict: true,
@@ -76,7 +79,7 @@ const ESQUEMA = {
     type: 'object',
     additionalProperties: false,
     required: ['resumo', 'falta', 'temperatura', 'etapa', 'status_crm', 'qualificacao', 'evidencias', 'resposta', 'lembrete', 'busca_imovel',
-      'sinal_compra', 'contato_pessoal'],
+      'sinal_compra', 'contato_pessoal', 'tipo_contato', 'tipo_contato_prova'],
     properties: {
       resumo: { type: 'string', description: 'Até 2 frases: quem é o cliente, o que busca e em que pé está.' },
       falta: { ...nulo('string'), description: 'O que falta para a venda avançar (1 frase curta) ou null.' },
@@ -104,6 +107,8 @@ const ESQUEMA = {
       busca_imovel: nulo('string'),
       sinal_compra: { type: 'object', additionalProperties: false, required: ['ha', 'motivo'], properties: { ha: { type: 'boolean' }, motivo: { type: 'string' } } },
       contato_pessoal: { type: 'object', additionalProperties: false, required: ['ha', 'motivo'], properties: { ha: { type: 'boolean' }, motivo: { type: 'string' } } },
+      tipo_contato: { type: 'string', enum: TIPOS_CONTATO },
+      tipo_contato_prova: { ...nulo('string'), description: 'Trecho literal da conversa (até 120 caracteres) que mostra que NÃO é cliente; null se cliente.' },
     },
   },
 };
@@ -112,6 +117,7 @@ interface Analise {
   resumo: string; falta: string | null; temperatura: 'quente' | 'morno' | 'frio'; etapa: string | null; status_crm: string | null;
   qualificacao: Record<string, string | null>; evidencias: Record<string, string | null>; resposta: string | null; lembrete: { atividade: string; quando: string } | null;
   busca_imovel: string | null; sinal_compra: { ha: boolean; motivo: string }; contato_pessoal: { ha: boolean; motivo: string };
+  tipo_contato: (typeof TIPOS_CONTATO)[number]; tipo_contato_prova: string | null;
 }
 
 interface Conversa { id: string; lead_id: string | null; etapa: string; dono_id: string | null; dono_papel: string; nome_contato: string | null; telefone: string }
@@ -119,7 +125,7 @@ interface Conversa { id: string; lead_id: string | null; etapa: string; dono_id:
 /** Para comparar trechos: minúsculas, sem asteriscos e com espaços/quebras de linha unificados. */
 const normalizar = (texto: string) => texto.toLowerCase().replace(/[*_]/g, '').replace(/\s+/g, ' ').trim();
 /** Para achar a prova dentro das mensagens: além do normalizar, ignora acentos, pontuação e emojis. */
-const soPalavras = (texto: string) => normalizar(texto).normalize('NFD').replace(/[̀-ͯ]/g, '')
+const soPalavras = (texto: string) => normalizar(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .replace(/[^a-z0-9]+/g, ' ').trim();
 // "Vendido" só vale com prova que fala de fechamento (assinatura, contrato, sinal…), nunca de visita ou de agenda.
 const PROVA_VENDA = /(assin|contrat|fech|sinal|boleto|reserv|compr|aquisi|escritura|testemunh|pagament|pagu|parab)/;
@@ -156,6 +162,13 @@ function instrucoes() {
     '- "busca_imovel": descreva o imóvel que o cliente procura (bairro, quartos, faixa de preço) se ele disse; senão null.',
     '- "sinal_compra": true se o cliente demonstrou intenção forte (pediu proposta, simulação, documentação, reserva, "quero fechar").',
     '- "contato_pessoal": true se quem atende pediu para o cliente falar em outro número/WhatsApp pessoal ou passou contato pessoal.',
+    '- "tipo_contato": quem é a pessoa do outro lado. "cliente" = quer comprar, investir ou saber de imóvel (ou ainda não disse o',
+    '  assunto). "corretor" = corretor de imóveis ou imobiliária (oferece parceria, imóvel de terceiro ou cliente, pede tabela para revender).',
+    '  "equipe" = alguém da própria MeMude falando de trabalho interno. "fornecedor" = vende serviço ou produto para a MeMude (gráfica,',
+    '  marketing, tráfego, sistema, fotografia, brindes). "parceiro" = construtora, incorporadora, banco/correspondente, cartório,',
+    '  investidor ou outro stakeholder do negócio. "outro" = engano, spam, cobrança, assunto pessoal. NA DÚVIDA, "cliente".',
+    '- "tipo_contato_prova": se não for "cliente", copie o trecho exato que mostra isso (ex.: "sou corretor da imobiliária X",',
+    '  "segue o orçamento da gráfica"); se for "cliente", null.',
   ].join('\n');
 }
 
@@ -248,6 +261,20 @@ async function aplicar(db: SupabaseClient, chave: string, c: Conversa, res: NonN
     const chave = trecho ? soPalavras(trecho) : '';
     return chave ? res.conversa.find((m) => m.txt.includes(chave))?.direcao ?? null : null;
   };
+  // Não é cliente (com trecho que comprova, escrito numa mensagem de verdade): sai de Leads e a análise de venda para aqui
+  if (a.tipo_contato && a.tipo_contato !== 'cliente') {
+    const prova = typeof a.tipo_contato_prova === 'string' ? a.tipo_contato_prova.trim().replace(/^["'“”]+|["'“”]+$/g, '').trim() : '';
+    const chaveProva = soPalavras(prova);
+    const deAutomatica = prova.length >= 8 && res.textosAutomaticos.some((auto) => auto.includes(normalizar(prova)));
+    if (chaveProva.length >= 8 && !deAutomatica && res.conversa.some((m) => m.txt.includes(chaveProva))) {
+      const { data: marca, error: eMarca } = await db.rpc('ia_marcar_nao_cliente', { p_conversa: c.id, p_tipo: a.tipo_contato, p_prova: prova.slice(0, 200) });
+      if (eMarca) throw eMarca;
+      if (!(marca as { ignorado?: string } | null)?.ignorado) {
+        await db.from('conversas').update({ resumo_ia: a.resumo.slice(0, 600), ia_falta: null }).eq('id', c.id);
+        return { conversa: c.id, nao_cliente: a.tipo_contato, ...(marca as Record<string, unknown>) };
+      }
+    }
+  }
   // Sinal de compra só vale se o cliente escreveu alguma coisa na conversa
   if (a.sinal_compra?.ha && !res.msgs.some((m) => m.direcao === 'entrada')) a.sinal_compra.ha = false;
   await db.from('conversas').update({
@@ -261,7 +288,8 @@ async function aplicar(db: SupabaseClient, chave: string, c: Conversa, res: NonN
     });
     if (error && error.code !== '23505') throw error; // já existe um aberto para esta conversa
   };
-  let ficha: { aplicados: { campo: string }[]; conferir: Record<string, string>; grave: string | null } | null = null;
+  // "as": sem ele o TypeScript estreita para null e reclama dentro dos ifs
+  let ficha = null as { aplicados: { campo: string }[]; conferir: Record<string, string>; grave: string | null } | null;
 
   if (c.lead_id && lead) {
     // Só entra o que tem trecho da conversa que comprova

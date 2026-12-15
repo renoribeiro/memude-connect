@@ -257,6 +257,16 @@ function MensagensAutomaticas({ f, setF }: { f: Record<string, unknown>; setF: (
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> O número conectado é de teste. Os clientes vão receber por ele.
         </p>
       )}
+      <label htmlFor="grupo_visita_auto" className="mt-3 flex cursor-pointer items-start gap-3 rounded-lg border p-3">
+        <Switch id="grupo_visita_auto" checked={f.grupo_visita_auto !== false} onCheckedChange={(c) => setF({ ...f, grupo_visita_auto: c })} className="mt-0.5" />
+        <span>
+          <span className="block text-sm font-medium">Avisar o grupo da equipe</span>
+          <span className="block text-xs text-muted-foreground">
+            Quando a visita fica agendada (com corretor), sai sozinho no grupo o "✅ +1 VISITA AGENDADA ✅"; num reagendamento, o "🔄 VISITA REAGENDADA 🔄".
+            Vale mesmo com o envio ao cliente desligado. Sai pelo chip do resumo diário (ou pelo outro, se ele cair).
+          </span>
+        </span>
+      </label>
       <ul className={cn('mt-4 grid gap-2 sm:grid-cols-2', !ligado && 'opacity-60')}>
         {MENSAGENS_AUTO.map((m) => {
           const t = templates.find((x) => x.chave === m.chave);

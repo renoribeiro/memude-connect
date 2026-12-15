@@ -6,11 +6,12 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Plus, Search, Edit, Trash2, UserCheck, UserX, Shield, Clock, Users, Loader2, Power } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, UserCheck, UserX, Shield, Clock, Users, Loader2, Power, KeyRound } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { DashboardSkeleton } from '@/components/ui/loading-skeleton';
 import { CreateUserModal } from '@/components/modals/CreateUserModal';
 import { EditUserModal } from '@/components/modals/EditUserModal';
+import { LinkAcessoDialog } from '@/components/modals/LinkAcessoDialog';
 import { chamarFuncao } from '@/lib/erroAmigavel';
 import DashboardLayout from '@/components/layout/DashboardLayout';
 
@@ -32,7 +33,9 @@ const UserManagement = () => {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<ManagedUser | null>(null);
-  const { isAdmin } = useAuth();
+  // Link de criar senha (enviado pelo WhatsApp, sem passar pelo e-mail)
+  const [linkPara, setLinkPara] = useState<ManagedUser | null>(null);
+  const { isAdmin, user: eu } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -313,6 +316,17 @@ const UserManagement = () => {
                             <Button
                               variant="ghost"
                               size="icon"
+                              title={user.is_active === false ? 'Ative o usuário para gerar o link de acesso'
+                                : user.user_id === eu?.id ? 'Para a sua conta, use "Esqueci minha senha"' : 'Link de acesso (criar senha)'}
+                              aria-label={`Link de acesso de ${user.first_name}`}
+                              disabled={user.is_active === false || user.user_id === eu?.id}
+                              onClick={() => setLinkPara(user)}
+                            >
+                              <KeyRound className="h-4 w-4 text-primary" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
                               title={user.is_active === false ? 'Ativar' : 'Desativar'}
                               onClick={() => toggleActiveStatusMutation.mutate(user.user_id)}
                               disabled={toggleActiveStatusMutation.isPending}
@@ -363,6 +377,8 @@ const UserManagement = () => {
           onOpenChange={setEditModalOpen}
           user={selectedUser}
         />
+
+        <LinkAcessoDialog pessoa={linkPara} aoFechar={() => setLinkPara(null)} />
       </div>
     </DashboardLayout>
   );

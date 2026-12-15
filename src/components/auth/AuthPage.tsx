@@ -61,13 +61,23 @@ const AuthPage = () => {
   };
 
   const handlePasswordReset = async () => {
-    const emailIsValid = await signInForm.trigger('email');
-    if (!emailIsValid) return;
+    // Só o e-mail importa aqui: a senha vazia não pode travar o "Esqueci minha senha"
+    // (o trigger do formulário valida o esquema inteiro e barrava sem senha).
+    const email = signInForm.getValues('email').trim();
+    const checagem = signInSchema.shape.email.safeParse(email);
+    if (!checagem.success) {
+      signInForm.setError('email', {
+        type: 'manual',
+        message: email ? checagem.error.issues[0]?.message ?? 'Email inválido' : 'Digite seu email para receber o link de nova senha',
+      }, { shouldFocus: true });
+      return;
+    }
+    signInForm.clearErrors('email');
 
     setIsResetting(true);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(
-        signInForm.getValues('email'),
+        email,
         { redirectTo: `${window.location.origin}/reset-password` },
       );
       if (error) throw error;

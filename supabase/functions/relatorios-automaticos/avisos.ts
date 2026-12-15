@@ -1,7 +1,7 @@
 // Avisos automáticos do grupo (mesmo chip e mesmo grupo do resumo diário):
 // · parados (9h): negociações há N dias na mesma etapa do CRM (Visita Realizada, Documentação, Doc Aprovada) sem nova nota;
 // · remarcar (10h): visitas que precisam de nova data;
-// · meta (segunda 11h): visitas do mês x meta.
+// · meta (segunda a sexta 16:50): visitas do mês x meta e x os 3 meses anteriores no mesmo ponto do mês.
 // Os dados vêm de funções do banco (aviso_leads_parados, aviso_remarcar, aviso_meta_visitas); aqui só se monta o texto.
 
 export type Aviso = 'parados' | 'remarcar' | 'meta';
@@ -18,6 +18,9 @@ export interface Remarcar {
 export interface Meta {
   mes: string; hoje: string; meta: number; ritmo: number; dias_uteis: number; dias_uteis_passados: number; dias_uteis_restantes: number;
   visitas: number; realizadas: number; nao_compareceram: number; a_realizar: number;
+  agenda_restante: number; media_restante: number | null;
+  historico?: { mes: string; realizadas_ponto: number; visitas_ponto: number; realizadas_mes: number }[];
+  origens?: { origem: string; atual: number; media: number }[];
 }
 
 const CABECALHO = '🤖 _Mensagem automática do MeMude Connect_';
@@ -101,36 +104,37 @@ export function textoRemarcar(itens: Remarcar[]): string | null {
 
 export function textoMeta(m: Meta): string {
   const mes = MESES[Number(m.mes.slice(5, 7)) - 1];
-  const esperado = m.dias_uteis ? (m.meta * m.dias_uteis_passados) / m.dias_uteis : 0;
-  const diferenca = m.realizadas - esperado;
+  const hist = m.historico ?? [];
+  const media = hist.length ? hist.reduce((a, h) => a + h.realizadas_ponto, 0) / hist.length : 0;
+  const variacao = media ? Math.round(((m.realizadas - media) / media) * 100) : 0;
   const faltam = Math.max(0, m.meta - m.realizadas);
   const porDia = m.dias_uteis_restantes ? faltam / m.dias_uteis_restantes : faltam;
-  const situacao = m.realizadas >= m.meta
-    ? `✅ Meta do mês atingida (${m.realizadas} de ${m.meta}).`
-    : diferenca >= 0
-      ? `✅ ${num(diferenca)} acima do ritmo esperado · faltam ${faltam} para a meta.`
-      : `🔻 ${num(-diferenca)} abaixo do ritmo esperado · faltam ${faltam} para a meta.`;
+  const abrev = (iso: string) => { const n = MESES[Number(iso.slice(5, 7)) - 1]; return n.charAt(0).toUpperCase() + n.slice(1, 3); };
+  const comparacao = !media ? null
+    : variacao <= -5 ? `🔻 ${mes.charAt(0).toUpperCase() + mes.slice(1)} está *${-variacao}% abaixo* da média (${num(media)}).`
+      : variacao >= 5 ? `🟢 ${mes.charAt(0).toUpperCase() + mes.slice(1)} está *${variacao}% acima* da média (${num(media)}).`
+        : `➖ ${mes.charAt(0).toUpperCase() + mes.slice(1)} está na média (${num(media)}).`;
+  // O que mais mudou: a origem com a maior diferença e a agenda até o fim do mês
+  const mudou: string[] = [];
+  const origem = (m.origens ?? []).filter((o) => Math.abs(o.atual - o.media) >= 2).sort((a, b) => Math.abs(b.atual - b.media) - Math.abs(a.atual - a.media))[0];
+  if (origem) mudou.push(`${origem.origem} trouxe ${origem.atual} ${origem.atual === 1 ? 'visita' : 'visitas'} (média ${num(origem.media)})`);
+  if (m.media_restante != null && m.media_restante - m.agenda_restante >= 3) {
+    mudou.push(`agenda até o fim do mês com ${m.agenda_restante} (média ${num(m.media_restante)} nesse período)`);
+  }
   return [
     CABECALHO,
     '',
-    `📈 *Visitas de ${mes} · parcial de ${ddmm(m.hoje)}*`,
-    '',
-    `• Visitas no mês: *${m.visitas}*`,
-    `   – Realizadas: *${m.realizadas}*`,
-    `   – Não compareceram: ${m.nao_compareceram}`,
-    `   – Agendadas a realizar: ${m.a_realizar}`,
-    '',
-    `• Meta do mês: *${m.meta} visitas realizadas* (referência de ${num(m.ritmo)} por dia útil)`,
-    `• Ritmo esperado até ontem: ${num(esperado)} realizadas (${m.dias_uteis_passados} de ${m.dias_uteis} dias úteis)`,
-    `• ${situacao}`,
+    `📈 *Visitas de ${mes} · até ${ddmm(m.hoje)}*`,
+    `*${m.realizadas} realizadas* de ${m.meta} (meta) · ${m.agenda_restante} ${m.agenda_restante === 1 ? 'agendada' : 'agendadas'} até o fim do mês`,
+    ...(hist.length ? [
+      '',
+      `📊 *Mesmo ponto dos meses anteriores (${m.dias_uteis_passados} dias úteis):*`,
+      ...hist.map((h) => `• ${abrev(h.mes)}: ${h.realizadas_ponto} · fechou com ${h.realizadas_mes}`),
+      ...(comparacao ? [comparacao] : []),
+    ] : []),
+    ...(mudou.length ? ['', `🔎 *O que mudou:* ${mudou.join(' · ')}.`] : []),
     ...(m.realizadas < m.meta && m.dias_uteis_restantes
-      ? [`• Para atingir a meta: ${num(porDia)} realizadas por dia útil nos ${m.dias_uteis_restantes} dias úteis restantes.`]
-      : []),
-    '',
-    m.realizadas >= m.meta || diferenca >= 0
-      ? 'Parabéns à equipe pelo resultado. Vamos manter o ritmo.'
-      : 'Contamos com o empenho de todos para retomarmos o ritmo da meta.',
-    '',
-    '_Dias úteis: segunda a sexta (feriados não descontados)._',
+      ? [`➡️ Para bater a meta: ${num(porDia)} realizadas por dia útil (${m.dias_uteis_restantes} dias úteis restantes).`]
+      : m.realizadas >= m.meta ? ['✅ Meta do mês atingida. Parabéns à equipe!'] : []),
   ].join('\n');
 }

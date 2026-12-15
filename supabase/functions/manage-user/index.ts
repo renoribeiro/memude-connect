@@ -215,8 +215,11 @@ Deno.serve(async (req) => {
         options: { redirectTo: destinoSenha(req) },
       });
       if (linkError) throw linkError;
-      const link = gerado?.properties?.action_link;
-      if (!link) throw new Error('Link de acesso vazio');
+      // O link abre a tela de senha do Connect com o código; o código só é usado quando a pessoa salva a senha.
+      // (O link direto da Supabase era gasto pela prévia do WhatsApp antes de o corretor tocar.)
+      const codigo = gerado?.properties?.hashed_token;
+      if (!codigo) throw new Error('Link de acesso vazio');
+      const link = `${destinoSenha(req)}?token_hash=${encodeURIComponent(codigo)}&type=recovery`;
       console.info('Link de acesso gerado', { por: access.userId, para: userId });
       return jsonResponse(req, { success: true, link, email: alvo.user.email });
     }

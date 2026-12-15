@@ -26,8 +26,16 @@ export default function ResetPasswordPage() {
   const [checkingSession, setCheckingSession] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // Link de acesso do Connect: traz o código no endereço e só é usado ao salvar a senha.
+  // Assim a prévia do WhatsApp (que abre o link sozinha) não gasta o link de uso único.
+  const [tokenHash] = useState(() => new URLSearchParams(window.location.search).get('token_hash'));
 
   useEffect(() => {
+    if (tokenHash) {
+      setSessionReady(true);
+      setCheckingSession(false);
+      return;
+    }
     let active = true;
     const finishCheck = async () => {
       const { data } = await supabase.auth.getSession();
@@ -52,7 +60,7 @@ export default function ResetPasswordPage() {
       active = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [tokenHash]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -74,6 +82,10 @@ export default function ResetPasswordPage() {
 
     setSaving(true);
     try {
+      if (tokenHash) {
+        const { error: otpError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
+        if (otpError) throw new Error('Este link já foi usado ou expirou. Peça um link novo para a equipe da MeMude.');
+      }
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
 

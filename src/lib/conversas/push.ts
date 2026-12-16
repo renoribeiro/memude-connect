@@ -87,19 +87,48 @@ function obterAudio(): AudioContext | null {
     return contexto;
   } catch { return null; }
 }
+// Som do chamado: vinheta da MeMude (campainha de carteiro + "MeMude!"). Baixa uma vez e fica na memória;
+// enquanto não carregou (ou se falhar), o chamado toca os bipes de sempre.
+const SOM_CHAMADO = '/sons/chamado-memude.wav';
+let somChamado: AudioBuffer | null = null;
+let carregandoSom = false;
+function carregarSomChamado(ctx: AudioContext) {
+  if (somChamado || carregandoSom) return;
+  carregandoSom = true;
+  fetch(SOM_CHAMADO)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+    // Forma com callbacks: o Safari antigo não devolve promessa no decodeAudioData
+    .then((b) => new Promise<AudioBuffer>((ok, falha) => { ctx.decodeAudioData(b, ok, falha); }))
+    .then((buf) => { somChamado = buf; })
+    .catch(() => undefined)
+    .finally(() => { carregandoSom = false; });
+}
+
 if (typeof window !== 'undefined') {
   // Na captura: vale mesmo quando o toque é numa tela que não deixa o evento subir (ex.: o chamado de cliente novo)
-  const destravar = () => { obterAudio(); window.removeEventListener('pointerdown', destravar, true); window.removeEventListener('keydown', destravar, true); };
+  const destravar = () => { const ctx = obterAudio(); if (ctx) carregarSomChamado(ctx); window.removeEventListener('pointerdown', destravar, true); window.removeEventListener('keydown', destravar, true); };
   window.addEventListener('pointerdown', destravar, true);
   window.addEventListener('keydown', destravar, true);
 }
 
-/** Bipe curto (sem arquivo de áudio): avisa mensagem nova com o app aberto; forte = chamado de cliente novo. */
+/** Avisa com o app aberto: bipe curto para mensagem nova; forte = chamado de cliente novo (vinheta da MeMude). */
 export function tocarAviso(forte = false) {
   try {
     const ctx = obterAudio();
     if (forte) navigator.vibrate?.([250, 100, 250, 100, 500]);
     if (!ctx) return;
+    if (forte) {
+      if (somChamado) {
+        const fonte = ctx.createBufferSource();
+        const g = ctx.createGain();
+        g.gain.value = 0.9;
+        fonte.buffer = somChamado;
+        fonte.connect(g).connect(ctx.destination);
+        fonte.start();
+        return;
+      }
+      carregarSomChamado(ctx);
+    }
     const notas = forte ? [880, 1175, 1568] : [988, 1319];
     notas.forEach((f, i) => {
       const o = ctx.createOscillator();

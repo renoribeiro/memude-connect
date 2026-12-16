@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Bell, BellOff, BellRing, Gauge, Inbox, NotebookPen, PanelRight, Smartphone, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import DashboardLayout from '@/components/layout/DashboardLayout';
@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
-  useAlertas, useConversa, useEtiquetas, useListaConversas, useNumeros, useMarcarNaoLida, useMarcarTodasLidas, useMarcasConversa, useTempoRealConversas,
+  useAlertas, useContagemAguardando, useConversa, useEtiquetas, useListaConversas, useNumeros, useMarcarNaoLida, useMarcarTodasLidas, useMarcasConversa, useTempoRealConversas,
 } from '@/hooks/conversas/dados';
 import { useMensagensDoServiceWorker, usePush } from '@/hooks/conversas/usePush';
 import { nomeDaConversa } from '@/lib/conversas/formato';
@@ -27,7 +27,7 @@ import { MenuConversa, type AcoesMenuConversa } from '@/components/conversas/Men
 import { NovaConversaDialog, type NovaConversaInicial } from '@/components/conversas/NovaConversaDialog';
 import { KitRecepcao } from '@/components/conversas/KitRecepcao';
 import { TelefoneClicavelContext } from '@/components/conversas/telefoneClicavel';
-import { conversaPorTelefone, useEhAnotacoes } from '@/hooks/conversas/recepcao';
+import { conversaPorTelefone, useConferirAnotacoes } from '@/hooks/conversas/recepcao';
 import { mensagemErro } from '@/lib/conversas/servidor';
 import { Simbolo } from '@/components/app/Marca';
 
@@ -103,7 +103,7 @@ export default function ConversasPage() {
   }, [numero, numerosEquipe, setNumero]);
   const [gerenciando, setGerenciando] = useState(false);
   const [novaInicial, setNovaInicial] = useState<NovaConversaInicial | null>(null);
-  const anotacoes = useEhAnotacoes(ativa);
+  const { anotacoes, falhou: anotacoesFalhou, tentando: conferindoAnotacoes, tentar: conferirAnotacoes } = useConferirAnotacoes(ativa);
 
   useTempoRealConversas();
   useMensagensDoServiceWorker();
@@ -120,19 +120,23 @@ export default function ConversasPage() {
     dono_id: detalhe.dono_id, foto_url: detalhe.foto_url,
   } : null);
   // Contador de quem espera resposta vale para todas as conversas, não só para o filtro aberto
-  const { data: esperando = [] } = useListaConversas('sem_resposta', '');
-  const aguardando = esperando.length;
+  const { data: aguardando = 0 } = useContagemAguardando();
   // Só manda o "lido" (✓✓ azul) ao cliente quem atende a conversa (ou a fila da SDR), não quem só está olhando
   const lerNoWhatsApp = !!atual && (atual.dono_id == null || atual.dono_id === user?.id);
 
-  const mudar = useCallback((novos: Record<string, string | null>) => {
+  // `empilhar`: cria uma entrada no histórico (celular: o Voltar do Android volta para a lista, não sai da caixa)
+  const mudar = useCallback((novos: Record<string, string | null>, empilhar = false) => {
     setParams((p) => {
       const n = new URLSearchParams(p);
       Object.entries(novos).forEach(([k, v]) => (v ? n.set(k, v) : n.delete(k)));
       return n;
-    }, { replace: true });
+    }, empilhar ? { state: { daLista: true } } : { replace: true });
   }, [setParams]);
-  const abrir = useCallback((id: string) => mudar({ aba: null, c: id }), [mudar]);
+  const abrir = useCallback((id: string) => mudar({ aba: null, c: id }, mobile), [mudar, mobile]);
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Celular: a seta de voltar desfaz a entrada criada ao abrir (senão o Voltar do Android cairia na mesma lista de novo)
+  const voltarParaLista = () => ((location.state as { daLista?: boolean } | null)?.daLista ? navigate(-1) : mudar({ c: null }));
 
   // Menu da conversa (lista e cabeçalho). Marcar como não lida a conversa aberta fecha ela, para continuar não lida.
   const ativaRef = useRef(ativa);
@@ -243,9 +247,20 @@ export default function ConversasPage() {
                       <ChatConversa key={ativa} conversaId={ativa}
                         nome={atual ? nomeDaConversa(atual) : 'Conversa'} foto={atual?.foto_url} telefone={atual?.telefone ?? ''} etapa={anotacoes === true ? '' : atual?.etapa ?? 'novo'}
                         numeroNome={atual?.numero_nome} numeroStatus={atual?.numero_status} podeResponder={anotacoes === false} lerNoWhatsApp={lerNoWhatsApp}
-                        bloqueio={anotacoes === true ? BLOQUEIO_ANOTACOES : undefined}
+                        bloqueio={anotacoes === true ? BLOQUEIO_ANOTACOES
+                          // Ainda conferindo se é a conversa de anotações (ou a conferência falhou): não é falta de permissão
+                          : anotacoesFalhou ? (
+                            <>
+                              Não foi possível conferir a conversa.{' '}
+                              <button type="button" onClick={() => conferirAnotacoes()} disabled={conferindoAnotacoes}
+                                className="font-bold text-primary underline-offset-2 hover:underline disabled:opacity-60">
+                                {conferindoAnotacoes ? 'Tentando…' : 'Tentar de novo'}
+                              </button>
+                            </>
+                          )
+                          : anotacoes == null ? 'Carregando…' : undefined}
                         ferramentas={anotacoes !== false ? undefined : (usar) => <KitRecepcao conversaId={ativa} aoUsar={usar} />}
-                        aoVoltar={mobile ? () => mudar({ c: null }) : undefined}
+                        aoVoltar={mobile ? voltarParaLista : undefined}
                         aoAbrirFicha={() => (mobile || window.innerWidth < 1280 ? setFichaMovel(true) : setFichaAberta((v) => !v))}
                         acoes={(
                           <>

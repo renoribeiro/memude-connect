@@ -39,7 +39,7 @@ interface Props {
   /** Modelo de apresentação: aparece o cartão "Apresente-se" enquanto quem está logado não mandou nenhuma mensagem. */
   apresentacao?: string | null;
   /** Motivo de não poder responder (mostrado no lugar da caixa de texto). */
-  bloqueio?: string | null;
+  bloqueio?: ReactNode;
   /** Botões extras na caixa de texto; `usar` põe um texto na caixa (ex.: kit de recepção). */
   ferramentas?: (usar: (texto: string) => void) => ReactNode;
 }
@@ -64,6 +64,7 @@ export function ChatConversa({
   const [respondeA, setRespondeA] = useState<MensagemLocal | null>(null);
   const [novasAbaixo, setNovasAbaixo] = useState(0);
   const lista = useRef<HTMLDivElement>(null);
+  const conteudo = useRef<HTMLDivElement>(null);
   const noFim = useRef(true);
   const qtdAnterior = useRef(0);
   const alturaAntes = useRef<number | null>(null);
@@ -99,16 +100,33 @@ export function ChatConversa({
   useLayoutEffect(() => {
     const el = lista.current;
     if (!el) return;
+    // Quem está logado acabou de enviar (bolha local no fim): desce até ela mesmo se estava lendo mais acima
+    const ultima = msgs[msgs.length - 1];
+    const mandeiAgora = msgs.length > qtdAnterior.current && !!ultima?.local && ultima.autor_id === user?.id;
     if (alturaAntes.current != null) {
       el.scrollTop = el.scrollHeight - alturaAntes.current;
       alturaAntes.current = null;
-    } else if (noFim.current || qtdAnterior.current === 0) {
+    } else if (noFim.current || qtdAnterior.current === 0 || mandeiAgora) {
       el.scrollTop = el.scrollHeight;
+      if (mandeiAgora) { noFim.current = true; setNovasAbaixo(0); }
     } else if (msgs.length > qtdAnterior.current) {
       setNovasAbaixo((n) => n + (msgs.length - qtdAnterior.current));
     }
     qtdAnterior.current = msgs.length;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só quando muda a quantidade de mensagens
   }, [msgs.length]);
+
+  // Fotos e vídeos crescem ao carregar: continua no fim enquanto a pessoa estiver lá
+  useEffect(() => {
+    const el = lista.current;
+    const dentro = conteudo.current;
+    if (!el || !dentro || typeof ResizeObserver === 'undefined') return;
+    const obs = new ResizeObserver(() => {
+      if (noFim.current && alturaAntes.current == null) el.scrollTop = el.scrollHeight;
+    });
+    obs.observe(dentro);
+    return () => obs.disconnect();
+  }, []);
 
   const aoRolar = () => {
     const el = lista.current;
@@ -171,6 +189,7 @@ export function ChatConversa({
       )}
 
       <div ref={lista} onScroll={aoRolar} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3 sm:px-4" role="log" aria-label="Mensagens da conversa">
+        <div ref={conteudo}>
         {isLoading ? (
           <div className="space-y-3 p-2">
             {[60, 40, 70, 50].map((w, i) => (
@@ -188,9 +207,12 @@ export function ChatConversa({
                 </Button>
               </div>
             )}
-            <div className="mx-auto mb-3 flex max-w-sm items-center justify-center gap-1.5 rounded-[14px] bg-mm-lilas px-3 py-1.5 text-center text-[11px] font-semibold text-primary">
-              <Lock className="h-3 w-3 shrink-0" aria-hidden /> Conversa pelo número da MeMude. A equipe acompanha para te ajudar.
-            </div>
+            {/* Aviso para o corretor (app); a equipe não precisa dele */}
+            {compacto && (
+              <div className="mx-auto mb-3 flex max-w-sm items-center justify-center gap-1.5 rounded-[14px] bg-mm-lilas px-3 py-1.5 text-center text-[11px] font-semibold text-primary">
+                <Lock className="h-3 w-3 shrink-0" aria-hidden /> Conversa pelo número da MeMude. A equipe acompanha para te ajudar.
+              </div>
+            )}
             {topo}
             {msgs.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Nenhuma mensagem ainda. Mande a primeira.</p>}
             {/* Um bloco por dia: a data fica presa no topo só enquanto aquele dia está na tela (a do dia seguinte empurra) */}
@@ -227,6 +249,7 @@ export function ChatConversa({
             </div>
           </div>
         )}
+        </div>
         {novasAbaixo > 0 && (
           <button type="button" onClick={descer}
             className="sombra-flutuante sticky bottom-2 float-right mr-1 flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">

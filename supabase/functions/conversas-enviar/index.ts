@@ -67,10 +67,19 @@ async function despachar(servico: SupabaseClient, p: Preparo, m: {
   }
   const waId = r?.key?.id;
   if (!waId) throw new ErroHttp(502, 'O WhatsApp não confirmou o envio');
-  const { error } = await servico.rpc('conv_mensagem_resultado', { p_id: m.id, p_wa_id: waId, p_erro: null });
-  if (error) throw error;
+  // A mensagem saiu: registra como enviada e nunca como erro (senão a pessoa reenviaria e o cliente receberia duas vezes).
+  // Se o banco falhar duas vezes, o eco do WhatsApp (webhook) confirma a mensagem.
+  for (let i = 0; i < 2; i += 1) {
+    const { error } = await servico.rpc('conv_mensagem_resultado', { p_id: m.id, p_wa_id: waId, p_erro: null });
+    if (!error) break;
+    console.error('envio sem registro', m.id, error.message);
+    await new Promise((ok) => setTimeout(ok, 800));
+  }
   return waId;
 }
+
+/** O WhatsApp não respondeu (tempo esgotado/rede): não dá para saber se saiu. */
+const semResposta = (err: unknown) => err instanceof ErroHttp && /não respondeu/.test(err.message);
 
 async function falhou(servico: SupabaseClient, id: string, err: unknown) {
   const msg = err instanceof ErroHttp ? err.message : 'Falha ao enviar';
@@ -105,8 +114,8 @@ async function enviar(servico: SupabaseClient, u: { id: string; cliente: Supabas
   const p = await preparar(servico, u, b.conversa_id);
 
   let midia: string | null = null;
+  const origem = String(b.midia_path ?? '');
   if (tipo !== 'texto') {
-    const origem = String(b.midia_path ?? '');
     if (!origem.startsWith(`saida/${u.id}/`) || origem.includes('..')) throw new ErroHttp(400, 'Arquivo inválido');
     if (Number(b.midia_bytes ?? 0) > MAX_MIDIA) throw new ErroHttp(413, 'Arquivo maior que 25 MB');
     if (!MIME_OK.test(String(b.midia_mime ?? ''))) throw new ErroHttp(400, 'Tipo de arquivo não aceito. Envie foto, vídeo, áudio, PDF ou documento do Office.');
@@ -123,7 +132,11 @@ async function enviar(servico: SupabaseClient, u: { id: string; cliente: Supabas
       duracao_s: b.duracao_s ?? null, responde_a: q.id,
     },
   });
-  if (e2) throw e2;
+  if (e2) {
+    // Recusada (limite de envio etc.): o arquivo volta para onde estava, para a pessoa poder tentar de novo sem anexar outra vez
+    if (midia) await servico.storage.from(BUCKET).move(midia, origem).catch(() => undefined);
+    throw e2;
+  }
   try {
     const waId = await despachar(servico, p, {
       id: id as string, tipo, texto: texto || null, midia_path: midia, midia_nome: b.midia_nome ?? null, midia_mime: b.midia_mime ?? null,
@@ -132,17 +145,22 @@ async function enviar(servico: SupabaseClient, u: { id: string; cliente: Supabas
     return { mensagem_id: id, wa_id: waId, status: 'enviada' };
   } catch (err) {
     await falhou(servico, id as string, err);
+    // Sem resposta do WhatsApp: a mensagem pode ter saído. Fica aguardando a confirmação (não mostra erro nem reenvia)
+    if (semResposta(err)) return { mensagem_id: id, wa_id: null, status: 'pendente' };
     throw err;
   }
 }
 
 async function reenviar(servico: SupabaseClient, u: { id: string; cliente: SupabaseClient }, b: Pedido) {
   if (!uuidOk(b.mensagem_id)) throw new ErroHttp(400, 'Mensagem inválida');
-  const { data: m } = await servico.from('mensagens').select('id, conversa_id, tipo, texto, midia_path, midia_nome, midia_mime, status, direcao, responde_a')
+  const { data: m } = await servico.from('mensagens').select('id, conversa_id, tipo, texto, midia_path, midia_nome, midia_mime, status, direcao, responde_a, wa_id')
     .eq('id', b.mensagem_id).maybeSingle();
-  if (!m || m.direcao !== 'saida' || m.status !== 'erro') throw new ErroHttp(400, 'Esta mensagem não precisa ser reenviada');
+  if (!m || m.direcao !== 'saida' || m.status !== 'erro' || m.wa_id) throw new ErroHttp(400, 'Esta mensagem não precisa ser reenviada');
   const prep = await preparar(servico, u, m.conversa_id);
-  await servico.from('mensagens').update({ status: 'pendente', erro: null }).eq('id', m.id);
+  // Trava: dois toques em "Tentar de novo" (ou duas abas) não reenviam duas vezes
+  const { data: travou } = await servico.from('mensagens').update({ status: 'pendente', erro: null })
+    .eq('id', m.id).eq('status', 'erro').is('wa_id', null).select('id');
+  if (!travou?.length) throw new ErroHttp(409, 'Esta mensagem já está sendo reenviada');
   const q = await citada(servico, m.conversa_id, m.responde_a ?? undefined);
   try {
     const waId = await despachar(servico, prep, { ...m, quotedWa: q.quotedWa, quotedTexto: q.quotedTexto },
@@ -150,6 +168,7 @@ async function reenviar(servico: SupabaseClient, u: { id: string; cliente: Supab
     return { mensagem_id: m.id, wa_id: waId, status: 'enviada' };
   } catch (err) {
     await falhou(servico, m.id, err);
+    if (semResposta(err)) return { mensagem_id: m.id, wa_id: null, status: 'pendente' };
     throw err;
   }
 }

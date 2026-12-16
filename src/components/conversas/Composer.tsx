@@ -22,7 +22,8 @@ const ehToque = () => window.matchMedia?.('(pointer: coarse)').matches;
 interface Props {
   conversaId: string;
   podeResponder: boolean;
-  bloqueio?: string | null;
+  /** Motivo de não poder responder (texto, ou texto com ação como "Tentar de novo"). */
+  bloqueio?: ReactNode;
   respondeA: MensagemLocal | null;
   limparResposta: () => void;
   sugestao?: Sugestao | null;
@@ -235,7 +236,7 @@ export function Composer({ conversaId, podeResponder, bloqueio, respondeA, limpa
             <span className="font-bold tabular-nums">{duracao(grav.segundos)}</span>
             <span className="text-sm opacity-80">Gravando…</span>
           </div>
-          <Button size="icon" variant="acao" className="h-11 w-11 shrink-0" onClick={gravarOuParar} aria-label="Enviar áudio">
+          <Button size="icon" variant="acao" className="h-11 w-11 shrink-0" onClick={gravarOuParar} disabled={grav.parando} aria-label="Enviar áudio">
             <SendHorizontal className="h-5 w-5" />
           </Button>
         </div>

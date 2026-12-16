@@ -111,16 +111,22 @@ export function useIniciarPorTelefone() {
 /** A conversa é a de anotações do número ("Mensagens para mim")? */
 /** A conversa é a de anotações do número? null enquanto não se sabe (aí nada de enviar, programar ou kit). */
 export function useEhAnotacoes(conversaId: string | null): boolean | null {
-  const { data } = useQuery({
+  return useConferirAnotacoes(conversaId).anotacoes;
+}
+
+/** Igual a useEhAnotacoes, com o estado da conferência (carregando / falhou) e como tentar de novo. */
+export function useConferirAnotacoes(conversaId: string | null) {
+  const { data, isError, isFetching, refetch } = useQuery({
     queryKey: ['conversas', 'anotacoes', conversaId],
     enabled: !!conversaId,
     staleTime: Infinity,
-    retry: false,
+    retry: 2,
     queryFn: async () => {
       const { data: linha, error } = await supabase.from('conversas').select('anotacoes' as never).eq('id', conversaId!).maybeSingle();
       if (error) throw error;
       return !!(linha as { anotacoes?: boolean } | null)?.anotacoes;
     },
   });
-  return conversaId ? data ?? null : false;
+  const anotacoes: boolean | null = conversaId ? data ?? null : false;
+  return { anotacoes, falhou: anotacoes == null && isError, tentando: isFetching, tentar: refetch };
 }

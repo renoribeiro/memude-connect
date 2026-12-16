@@ -16,6 +16,9 @@ export function useGravador(limiteSeg = 300) {
   const relogio = useRef<ReturnType<typeof setInterval> | null>(null);
   const inicio = useRef(0);
   const finalizar = useRef<((a: File | null) => void) | null>(null);
+  /** Parada em andamento (o MediaRecorder ainda vai entregar o áudio). */
+  const parandoRef = useRef<Promise<File | null> | null>(null);
+  const [parando, setParando] = useState(false);
 
   const limpar = useCallback(() => {
     if (relogio.current) clearInterval(relogio.current);
@@ -28,13 +31,24 @@ export function useGravador(limiteSeg = 300) {
 
   useEffect(() => limpar, [limpar]);
 
-  const parar = useCallback((enviar: boolean) => new Promise<File | null>((resolve) => {
+  const parar = useCallback((enviar: boolean): Promise<File | null> => {
+    // Toque duplo em "Enviar áudio": a segunda chamada espera a mesma parada (não troca quem recebe o áudio)
+    if (parandoRef.current) return parandoRef.current;
     const r = rec.current;
-    if (!r) { resolve(null); return; }
-    finalizar.current = enviar ? resolve : () => resolve(null);
-    if (!enviar) partes.current = [];
-    if (r.state !== 'inactive') r.stop(); else resolve(null);
-  }), []);
+    if (!r || r.state === 'inactive') return Promise.resolve(null);
+    const p = new Promise<File | null>((resolve) => {
+      finalizar.current = enviar ? resolve : () => resolve(null);
+      if (!enviar) partes.current = [];
+      r.stop();
+    });
+    parandoRef.current = p;
+    setParando(true);
+    p.then(() => {
+      if (parandoRef.current === p) parandoRef.current = null;
+      setParando(false);
+    });
+    return p;
+  }, []);
 
   const comecar = useCallback(async () => {
     setErro(null);
@@ -89,5 +103,5 @@ export function useGravador(limiteSeg = 300) {
     }
   }, [comecar]);
 
-  return { gravando, segundos, erro, iniciar, parar, noLimite, limparNoLimite: () => setNoLimite(null) };
+  return { gravando, parando, segundos, erro, iniciar, parar, noLimite, limparNoLimite: () => setNoLimite(null) };
 }

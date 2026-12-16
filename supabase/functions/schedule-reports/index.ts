@@ -68,7 +68,7 @@ serve(async (req) => {
   } catch (error) {
     console.error('Error in schedule-reports function:', error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: (error as Error).message }),
       {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         status: 400,
@@ -155,8 +155,11 @@ async function generateReportData(supabase: any, templateConfig: any) {
 }
 
 async function sendReportEmail(scheduledReport: any, reportData: any) {
-  const apiKey = Deno.env.get('RESEND_API_KEY');
-  if (!apiKey) throw new Error('RESEND_API_KEY não configurada');
+  // Chave oficial do Resend (conta portalmemude, domínio memude.com.br verificado), guardada no cofre do banco
+  const cofre = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  const { data: chaveCofre } = await cofre.rpc('get_resend_api_key');
+  const apiKey = (chaveCofre as string | null) || Deno.env.get('RESEND_API_KEY');
+  if (!apiKey) throw new Error('Chave do Resend não configurada');
 
   const recipients = Array.isArray(scheduledReport.recipients)
     ? scheduledReport.recipients.filter(
@@ -179,7 +182,7 @@ async function sendReportEmail(scheduledReport: any, reportData: any) {
 
   const resend = new Resend(apiKey);
   const { error } = await resend.emails.send({
-    from: Deno.env.get('REPORT_FROM_EMAIL') || 'MeMude Connect <relatorios@memude.com>',
+    from: 'Portal MeMude <relatorios@memude.com.br>',
     to: recipients,
     subject: scheduledReport.email_subject,
     html: emailMeMude({

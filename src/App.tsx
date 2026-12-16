@@ -12,6 +12,7 @@ import { ThemeProvider } from "next-themes";
 const Index = lazy(() => import("./pages/Index"));
 const AuthPage = lazy(() => import("./components/auth/AuthPage"));
 const ResetPasswordPage = lazy(() => import("./components/auth/ResetPasswordPage"));
+const ConfirmarEmailPage = lazy(() => import("./components/auth/ConfirmarEmailPage"));
 const Unauthorized = lazy(() => import("./pages/Unauthorized"));
 const SalaVisita = lazy(() => import("./pages/SalaVisita"));
 const AvaliarVisita = lazy(() => import("./pages/AvaliarVisita"));
@@ -56,6 +57,8 @@ const App = () => (
                 {/* Public Routes */}
                 <Route path="/auth" element={<AuthPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
+                {/* Links dos e-mails de login (confirmar cadastro, entrar por link, trocar e-mail) */}
+                <Route path="/auth/confirm" element={<ConfirmarEmailPage />} />
                 <Route path="/unauthorized" element={<Unauthorized />} />
                 {/* Sala MeMude: link pessoal da visita online (sem login) */}
                 <Route path="/sala/:token" element={<SalaVisita />} />

@@ -32,6 +32,8 @@ export default function ResetPasswordPage() {
   // Link de acesso do Connect: traz o código no endereço e só é usado ao salvar a senha.
   // Assim a prévia do WhatsApp (que abre o link sozinha) não gasta o link de uso único.
   const [tokenHash] = useState(() => new URLSearchParams(window.location.search).get('token_hash'));
+  // Convite (usuário novo) ou nova senha: os dois terminam com a pessoa criando a senha aqui
+  const [tipoLink] = useState<'invite' | 'recovery'>(() => (new URLSearchParams(window.location.search).get('type') === 'invite' ? 'invite' : 'recovery'));
 
   useEffect(() => {
     if (tokenHash) {
@@ -89,7 +91,7 @@ export default function ResetPasswordPage() {
       // aproveita a mesma sessão (marcada nesta aba) em vez de pedir o código de novo.
       const marca = tokenHash ? `memude:link-usado:${tokenHash}` : '';
       if (tokenHash && !sessionStorage.getItem(marca)) {
-        const { error: otpError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
+        const { error: otpError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: tipoLink });
         if (otpError) throw new Error('Este link já foi usado ou expirou. Peça um link novo para a equipe da MeMude.');
         sessionStorage.setItem(marca, '1');
       }
@@ -128,7 +130,7 @@ export default function ResetPasswordPage() {
         </div>
         <Card className="rounded-[22px] border-mm-borda-suave shadow-none">
           <CardHeader>
-            <CardTitle className="text-[26px] font-extrabold tracking-[-0.02em]">Redefinir senha</CardTitle>
+            <CardTitle className="text-[26px] font-extrabold tracking-[-0.02em]">{tipoLink === 'invite' ? 'Criar sua senha' : 'Redefinir senha'}</CardTitle>
             <CardDescription>
               Crie uma senha com {REGRA_SENHA}.
             </CardDescription>

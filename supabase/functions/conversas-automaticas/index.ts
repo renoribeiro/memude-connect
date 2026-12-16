@@ -2,10 +2,35 @@
 // visita realizada e não comparecimento). Programadas no banco (visita_mensagens_auto) a cada mudança da visita;
 // o pg_cron chama esta função só quando há mensagem vencida. Uma por vez, com ritmo humano, pelo número da MeMude.
 // Liga/desliga: fase1_config.mensagens_auto (desligado, nada sai).
+// MSG 3C: vem com 'foto' (caminho no bucket público avatares). A foto é copiada para o bucket das conversas (o chat mostra)
+// e sai como imagem com a legenda; se a cópia falhar, a apresentação sai só em texto.
+import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4';
 import { autorizar, json, preflight, responderErro } from '../_shared/fase1-http.ts';
-import { evo, evolution } from '../_shared/conversas.ts';
+import { BUCKET, evo, evolution, extensao } from '../_shared/conversas.ts';
 
-interface Item { id: string; mensagem_id: string; instancia: string; telefone: string; texto: string }
+interface Item { id: string; mensagem_id: string; conversa_id?: string; foto?: string | null; instancia: string; telefone: string; texto: string }
+
+/** Copia a foto do perfil para a conversa e devolve um link temporário para o WhatsApp baixar. */
+async function prepararFoto(db: SupabaseClient, it: Item): Promise<{ url: string; mime: string } | null> {
+  if (!it.foto || !it.conversa_id) return null;
+  try {
+    const arq = await db.storage.from('avatares').download(it.foto);
+    if (arq.error || !arq.data) throw new Error(arq.error?.message ?? 'foto não encontrada');
+    const mime = arq.data.type && arq.data.type.startsWith('image/') ? arq.data.type : 'image/jpeg';
+    const caminho = `${it.conversa_id}/${it.mensagem_id}.${extensao(mime, it.foto)}`;
+    const up = await db.storage.from(BUCKET).upload(caminho, arq.data, { contentType: mime, upsert: true });
+    if (up.error) throw up.error;
+    const { error } = await db.from('mensagens').update({ midia_path: caminho, midia_mime: mime, midia_bytes: arq.data.size }).eq('id', it.mensagem_id);
+    if (error) throw error;
+    const link = await db.storage.from(BUCKET).createSignedUrl(caminho, 900);
+    if (link.error || !link.data?.signedUrl) throw new Error(link.error?.message ?? 'link da foto');
+    return { url: link.data.signedUrl, mime };
+  } catch (err) {
+    console.warn('foto do corretor indisponível, vai só o texto', it.id, (err as Error).message);
+    await db.from('mensagens').update({ tipo: 'texto', midia_path: null, midia_mime: null, midia_bytes: null }).eq('id', it.mensagem_id);
+    return null;
+  }
+}
 
 const atraso = (texto: string) => Math.min(3500, Math.max(900, 500 + texto.length * 25));
 
@@ -33,10 +58,17 @@ Deno.serve(async (req) => {
     const falhas: string[] = [];
     for (const it of itens) {
       let waId: string | undefined;
+      const foto = await prepararFoto(db, it);
       try {
-        const r = await evo<{ key?: { id?: string } }>(e, `/message/sendText/${it.instancia}`, {
-          body: { number: it.telefone.replace(/\D/g, ''), text: it.texto, delay: atraso(it.texto), linkPreview: true },
-        });
+        const numero = it.telefone.replace(/\D/g, '');
+        const r = foto
+          ? await evo<{ key?: { id?: string } }>(e, `/message/sendMedia/${it.instancia}`, {
+            body: { number: numero, mediatype: 'image', mimetype: foto.mime, media: foto.url, caption: it.texto, fileName: 'corretor.jpg', delay: atraso(it.texto) },
+            timeoutMs: 40_000,
+          })
+          : await evo<{ key?: { id?: string } }>(e, `/message/sendText/${it.instancia}`, {
+            body: { number: numero, text: it.texto, delay: atraso(it.texto), linkPreview: true },
+          });
         waId = r?.key?.id;
         if (!waId) throw new Error('O WhatsApp não confirmou o envio');
       } catch (err) {

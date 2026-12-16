@@ -25,7 +25,7 @@ export function abrirGuiaChamadoApp(visitaId: string) {
   window.dispatchEvent(new CustomEvent(EVENTO, { detail: { visitaId } }));
 }
 
-type Chave = 'msg1' | 'msg2' | 'msg3' | 'msg3b' | 'remarcada_cliente' | 'd3_cliente' | 'd1_cliente' | 'd0_cliente' | 'm30_cliente' | 'realizada_cliente' | 'noshow_cliente';
+type Chave = 'msg1' | 'msg2' | 'msg3' | 'msg3b' | 'msg3c' | 'remarcada_cliente' | 'd3_cliente' | 'd1_cliente' | 'd0_cliente' | 'm30_cliente' | 'realizada_cliente' | 'noshow_cliente';
 interface GuiaApp {
   mensagens: Partial<Record<Chave, Envio & { texto: string }>>;
   grupo: { status: string; template: string | null; enviado_em: string | null; erro: string | null } | null;
@@ -209,10 +209,11 @@ function Conteudo({ visitaId, fechar }: { visitaId: string; fechar: () => void }
             </Passo>
             ) : (
             <Passo quem="connect">
-              Manda ao <strong>cliente</strong> quem é o corretor (MSG 3) e a passagem para ele (MSG 3B).
+              Manda ao <strong>cliente</strong> quem é o corretor (MSG 3), a passagem para ele (MSG 3B) e a foto do corretor com a apresentação dele (MSG 3C).
               <span className="mt-1 flex flex-col gap-0.5">
                 <span className="flex flex-wrap items-center gap-1.5 text-xs">MSG 3: <StatusEnvio envio={m.msg3} carregando={carregando} semEnvio={aposAceite} /></span>
                 <span className="flex flex-wrap items-center gap-1.5 text-xs">MSG 3B: <StatusEnvio envio={m.msg3b} carregando={carregando} semEnvio={aposAceite} /></span>
+                <span className="flex flex-wrap items-center gap-1.5 text-xs">MSG 3C (foto): <StatusEnvio envio={m.msg3c} carregando={carregando} semEnvio={aposAceite} /></span>
               </span>
             </Passo>
             )}

@@ -99,11 +99,24 @@ function PlayerAudio({ src, segundos, transcricao, minha }: { src?: string; segu
 }
 
 function Midia({ m, minha }: { m: MensagemLocal; minha: boolean }) {
-  const { data: url } = useMidiaUrl(m.local ? null : m.midia_path, m.tipo === 'imagem' || m.tipo === 'figurinha' || m.tipo === 'audio');
+  const { data: url, isError, isFetching, refetch } = useMidiaUrl(m.local ? null : m.midia_path, m.tipo === 'imagem' || m.tipo === 'figurinha' || m.tipo === 'audio');
   const src = m.previaUrl ?? url;
   const [ampliada, setAmpliada] = useState(false);
   if (!m.midia_path && !m.previaUrl) {
     return <p className="text-sm opacity-75">{m.erro ?? (m.tipo === 'audio' ? 'Baixando áudio…' : 'Baixando mídia…')}</p>;
+  }
+  // Link da mídia falhou: mostra o aviso com "Tentar de novo" (em vez de ficar carregando para sempre)
+  if (!src && isError) {
+    return (
+      <p className="flex flex-wrap items-center gap-x-1.5 text-sm">
+        <span className="opacity-75">Mídia indisponível</span>
+        <span aria-hidden className="opacity-50">·</span>
+        <button type="button" onClick={() => refetch()} disabled={isFetching}
+          className="inline-flex items-center gap-1 rounded-md px-1 font-semibold text-primary underline-offset-2 hover:underline disabled:opacity-60">
+          {isFetching ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <RotateCcw className="h-3 w-3" aria-hidden />} Tentar de novo
+        </button>
+      </p>
+    );
   }
   if (m.tipo === 'audio') return <PlayerAudio src={src} segundos={m.duracao_s} transcricao={m.transcricao} minha={minha} />;
   if (m.tipo === 'imagem' || m.tipo === 'figurinha') {

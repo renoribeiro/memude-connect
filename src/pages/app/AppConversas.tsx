@@ -85,7 +85,7 @@ export default function AppConversas({ conversas, carregando, erro, tentar, ativ
             acao={<Button className="h-12 px-6" variant="contorno" onClick={() => (verArquivadas ? arq.refetch() : tentar?.())}>Tentar de novo</Button>} />
         ) : lista.length === 0 ? (
           <Vazio icone={Inbox}
-            titulo={busca ? 'Ninguém encontrado' : filtro === 'arquivadas' ? 'Nada arquivado' : filtro === 'todas' ? 'Nenhum cliente ainda' : 'Tudo respondido'}
+            titulo={busca ? 'Ninguém encontrado' : filtro === 'arquivadas' ? 'Nada arquivado' : filtro === 'todas' ? 'Nenhum cliente ainda' : filtro === 'nao_lidas' ? 'Tudo lido' : 'Tudo respondido'}
             texto={filtro === 'arquivadas' && !busca ? 'Conversas arquivadas voltam sozinhas quando o cliente escreve.'
               : filtro === 'todas' && !busca ? 'Quando você aceitar um cliente novo, a conversa dele aparece aqui.' : 'Volte para "Todas" para ver seus clientes.'} />
         ) : lista.map((c) => <ItemConversa key={c.id} c={c} ativa={c.id === ativaId} agora={agora} semDono aoAbrir={(id) => navigate(`/app/c/${id}`)} />)}

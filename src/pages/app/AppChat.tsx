@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AlarmClockPlus, Building2, ChevronDown, Info, LifeBuoy, MoreVertical, StickyNote } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -11,6 +11,7 @@ import { ChatConversa } from '@/components/conversas/ChatConversa';
 import { PainelCliente } from '@/components/conversas/PainelCliente';
 import { RotuloIA } from '@/components/conversas/pecas';
 import { ImoveisParaCliente } from '@/components/app/ImoveisParaCliente';
+import { useQueryClient } from '@tanstack/react-query';
 import { useConversa } from '@/hooks/conversas/dados';
 import { useMinhasVisitas } from '@/hooks/conversas/app';
 import { useAuth } from '@/hooks/useAuth';
@@ -46,8 +47,12 @@ export default function AppChat() {
 
   // Conversa que não é (mais) do corretor some da lista: volta para o início
   const location = useLocation();
+  const qc = useQueryClient();
   // Só sai do chat se a conversa não existe mais para o corretor (erro de rede momentâneo não expulsa)
-  if (!id || (!isLoading && !isError && conv === null)) return <Navigate to="/app/conversas" replace />;
+  const sumiu = !isLoading && !isError && conv === null;
+  // Transferida: recarrega a lista antes de voltar, para ela não continuar aparecendo lá
+  useEffect(() => { if (sumiu) qc.invalidateQueries({ queryKey: ['conversas', 'lista'] }); }, [sumiu, qc]);
+  if (!id || sumiu) return <Navigate to="/app/conversas" replace />;
   const numero = conv?.conv_numeros as unknown as { nome?: string; status?: string } | null;
   // Aberto direto pela notificação não há tela anterior no app: volta para Conversas
   const voltar = () => (location.key === 'default' ? navigate('/app/conversas') : navigate(-1));

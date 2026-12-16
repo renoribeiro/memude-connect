@@ -28,6 +28,9 @@ const ROTULO_ETAPA: Record<string, string> = {
 };
 // Telefone no texto de quem atende (tentativa de levar o cliente para o número pessoal)
 const TELEFONE_NO_TEXTO = /(\(?\b\d{2}\)?[\s.-]?)?\b9?\d{4}[\s.-]?\d{4}\b/;
+/** Erro passageiro da OpenAI ou de rede: vale tentar de novo mais tarde. */
+const passageiro = (err: unknown) => /openai (429|5\d\d)|embedding (429|5\d\d)|timeout|timed out|aborted|network|fetch failed/i
+  .test(`${(err as Error)?.name ?? ''} ${(err as Error)?.message ?? ''}`);
 const PEDIDO_PESSOAL = /(meu (whats|zap|n[uú]mero|celular|pessoal)|me chama no|chama no meu|salva (meu|o meu))/i;
 
 async function chaveOpenAI(db: SupabaseClient) {
@@ -61,7 +64,8 @@ async function transcrever(db: SupabaseClient, chave: string) {
       await db.from('conversas').update({ ia_pendente_desde: new Date().toISOString() }).eq('id', a.conversa_id);
     } catch (err) {
       console.warn('transcrição falhou', a.id, (err as Error).message);
-      await db.from('mensagens').update({ transcricao: '' }).eq('id', a.id); // não tenta para sempre
+      // Falha passageira: fica para a próxima rodada (só áudios das últimas 24 h entram). Erro definitivo: não tenta mais.
+      if (!passageiro(err)) await db.from('mensagens').update({ transcricao: '' }).eq('id', a.id);
     }
   }
 }
@@ -266,7 +270,7 @@ async function analisar(db: SupabaseClient, chave: string, c: Conversa, pularTip
   const corpo = await r.json() as { choices?: Array<{ message?: { content?: string; refusal?: string } }> };
   const txt = corpo.choices?.[0]?.message?.content;
   if (!txt) return null;
-  return { a: JSON.parse(txt) as Analise, lead, clienteEsperando: ultima?.direcao === 'entrada', msgs: msgs ?? [], textosAutomaticos, conversa };
+  return { a: JSON.parse(txt) as Analise, lead, clienteEsperando: ultima?.direcao === 'entrada', msgs: msgs ?? [], textosAutomaticos, conversa, automaticas };
 }
 
 async function embedding(chave: string, texto: string) {
@@ -418,8 +422,13 @@ async function aplicar(db: SupabaseClient, chave: string, c: Conversa, res: Excl
   if (a.sinal_compra?.ha) await alertar(db, c, 'sinal_compra', `${nome}: sinal de compra`, a.sinal_compra.motivo);
 
   // Contato pessoal: regra fixa + leitura da IA (só mensagens de quem atende nos últimos 10 min)
-  const recentes = res.msgs.filter((m) => m.direcao === 'saida' && Date.now() - new Date(m.criado_em).getTime() < 600_000);
-  const regra = recentes.find((m) => m.texto && (PEDIDO_PESSOAL.test(m.texto) || TELEFONE_NO_TEXTO.test(m.texto.replace(/\*[^*]+\*/g, ''))));
+  // Fora as mensagens automáticas (a MSG 3 cita o número de pós-visita da MeMude) e os números dos próprios chips
+  const recentes = res.msgs.filter((m) => m.direcao === 'saida' && !res.automaticas.has(m.id) && Date.now() - new Date(m.criado_em).getTime() < 600_000);
+  const { data: chips } = recentes.length ? await db.from('conv_numeros').select('telefone') : { data: [] };
+  const proprios = (chips ?? []).map((n) => String(n.telefone ?? '').replace(/\D/g, '').slice(-8)).filter((t) => t.length === 8);
+  const telefoneDeFora = (texto: string) => [...texto.replace(/\*[^*]+\*/g, '').matchAll(new RegExp(TELEFONE_NO_TEXTO.source, 'g'))]
+    .some((t) => !proprios.includes(t[0].replace(/\D/g, '').slice(-8)));
+  const regra = recentes.find((m) => m.texto && (PEDIDO_PESSOAL.test(m.texto) || telefoneDeFora(m.texto)));
   if (regra || a.contato_pessoal?.ha) {
     await alertar(db, c, 'contato_pessoal', `${nome}: possível contato fora do número da MeMude`,
       a.contato_pessoal?.motivo || `Mensagem de ${regra?.autor_nome ?? 'quem atende'}: "${(regra?.texto ?? '').slice(0, 160)}"`);
@@ -463,6 +472,11 @@ Deno.serve(async (req) => {
           if (res && !res.naoCliente) { detalhes.push(await aplicar(db, chave, c, res)); feitas += 1; }
         } catch (err) {
           console.warn('análise falhou', c.id, (err as Error).message);
+          // Falha passageira: volta para a fila daqui a 5 min (se nenhuma mensagem nova já recolocou)
+          if (passageiro(err)) {
+            await db.from('conversas').update({ ia_pendente_desde: new Date(Date.now() + 5 * 60_000).toISOString() })
+              .eq('id', c.id).is('ia_pendente_desde', null);
+          }
         }
       }));
     }

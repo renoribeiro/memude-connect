@@ -90,7 +90,7 @@ const ehTelefoneJid = (j: unknown): j is string => typeof j === 'string' && /^\d
 const ehLid = (j: unknown): j is string => typeof j === 'string' && /^\d{8,20}@lid$/.test(j);
 
 /** Telefone real do contato (resolve LID pelo mapa e aprende novas associações). */
-async function telefoneDoContato(db: SupabaseClient, instancia: string, key: Obj, dados: Obj): Promise<{ jid: string; telefone: string } | null> {
+async function telefoneDoContato(db: SupabaseClient, instancia: string, key: Obj, dados: Obj): Promise<{ jid: string; telefone: string; lidAprendido?: string } | null> {
   const candidatos = [key.remoteJid, key.remoteJidAlt, key.senderPn, key.participantAlt, dados.remoteJidAlt, dados.senderPn];
   const real = candidatos.find(ehTelefoneJid);
   const lid = candidatos.find(ehLid);
@@ -99,7 +99,7 @@ async function telefoneDoContato(db: SupabaseClient, instancia: string, key: Obj
       await db.from('lid_phone_map').upsert({ lid: lid.split('@')[0], phone: real.split('@')[0], instance_name: instancia, updated_at: new Date().toISOString() },
         { onConflict: 'lid' });
     }
-    return { jid: real, telefone: real.split('@')[0] };
+    return { jid: real, telefone: real.split('@')[0], lidAprendido: lid ? lid.split('@')[0] : undefined };
   }
   if (lid) {
     const { data } = await db.from('lid_phone_map').select('phone').eq('lid', lid.split('@')[0]).maybeSingle();
@@ -115,9 +115,17 @@ async function baixarMidia(db: SupabaseClient, instancia: string, waId: string, 
       return;
     }
     const e = await evolution(db);
-    const r = await evo<{ base64?: string; mimetype?: string; fileName?: string }>(e, `/chat/getBase64FromMediaMessage/${instancia}`, {
-      body: { message: { key: { id: waId } }, convertToMp4: c.tipo === 'video' }, timeoutMs: 60_000,
-    });
+    let r: { base64?: string; mimetype?: string; fileName?: string } | null = null;
+    for (let tentativa = 1; tentativa <= 2 && !r?.base64; tentativa += 1) {
+      try {
+        r = await evo<{ base64?: string; mimetype?: string; fileName?: string }>(e, `/chat/getBase64FromMediaMessage/${instancia}`, {
+          body: { message: { key: { id: waId } }, convertToMp4: c.tipo === 'video' }, timeoutMs: 60_000,
+        });
+      } catch (err) {
+        if (tentativa === 2) throw err;
+        await new Promise((ok) => setTimeout(ok, 3000));
+      }
+    }
     if (!r?.base64) throw new Error('mídia indisponível');
     const bytes = base64ParaBytes(r.base64);
     if (bytes.length > MAX_MIDIA) throw new Error('arquivo grande demais');
@@ -141,8 +149,24 @@ async function mensagemNova(db: SupabaseClient, instancia: string, dados: Obj, t
   if (!c) return { ignorado: 'tipo sem conteúdo' };
   const contato = await telefoneDoContato(db, instancia, key, dados);
   if (!contato) {
-    console.warn('contato sem telefone (LID não mapeado)', instancia);
-    return { ignorado: 'lid sem telefone' };
+    const lid = [key.remoteJid, key.remoteJidAlt, key.senderPn, key.participantAlt, dados.remoteJidAlt, dados.senderPn].find(ehLid);
+    if (lid) {
+      await db.from('conv_lid_pendentes').insert({ instancia, lid: lid.split('@')[0], payload: dados });
+      console.warn('contato sem telefone (LID não mapeado): mensagem guardada', instancia);
+      return { guardada: 'lid sem telefone' };
+    }
+    return { ignorado: 'sem telefone' };
+  }
+  if (contato.lidAprendido) {
+    // O telefone deste LID apareceu agora: processa as mensagens que estavam guardadas (mais antigas primeiro)
+    const { data: guardadas } = await db.from('conv_lid_pendentes').select('id, instancia, payload')
+      .eq('lid', contato.lidAprendido).order('criado_em').limit(50);
+    for (const g of guardadas ?? []) {
+      await db.from('conv_lid_pendentes').delete().eq('id', g.id);
+      try { await mensagemNova(db, String(g.instancia), g.payload as Obj, tarefas); } catch (err) {
+        console.error('mensagem guardada não processada', g.id, (err as Error).message);
+      }
+    }
   }
   const fromMe = key.fromMe === true;
   const ts = Number(dados.messageTimestamp ?? 0);
@@ -158,6 +182,10 @@ async function mensagemNova(db: SupabaseClient, instancia: string, dados: Obj, t
   const r = data as { conversa_id?: string; mensagem_id?: string; duplicada?: boolean; vinculada?: boolean };
   if (c.midia && r?.mensagem_id && !r.duplicada && !r.vinculada) {
     tarefas.push(baixarMidia(db, instancia, String(key.id), r.conversa_id!, r.mensagem_id, c));
+  } else if (c.midia && r?.duplicada && r.conversa_id && key.id && !fromMe) {
+    const { data: m } = await db.from('mensagens').select('id').eq('conversa_id', r.conversa_id).eq('wa_id', String(key.id))
+      .is('midia_path', null).eq('erro', 'Não foi possível baixar a mídia').maybeSingle();
+    if (m) tarefas.push(baixarMidia(db, instancia, String(key.id), r.conversa_id, m.id, c));
   }
   return r;
 }
@@ -200,13 +228,16 @@ Deno.serve(async (req) => {
   try {
     if (evento === 'messages.upsert') {
       const res = [];
-      for (const d of lista) res.push(await mensagemNova(db, instancia, d, tarefas));
-      if (tarefas.length) {
-        const todas = Promise.allSettled(tarefas);
-        // Responde já; a mídia termina de baixar em segundo plano
-        const rt = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
-        if (rt) rt.waitUntil(todas);
-        else await todas;
+      try {
+        for (const d of lista) res.push(await mensagemNova(db, instancia, d, tarefas));
+      } finally {
+        if (tarefas.length) {
+          const todas = Promise.allSettled(tarefas);
+          // Responde já; a mídia termina de baixar em segundo plano (também quando outra mensagem do lote falhou)
+          const rt = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
+          if (rt) rt.waitUntil(todas);
+          else await todas;
+        }
       }
       return ok({ ok: true, res });
     }

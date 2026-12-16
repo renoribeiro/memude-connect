@@ -94,6 +94,10 @@ function mesclar(qc: QueryClient, conversaId: string, nova: Mensagem) {
   });
 }
 
+/** Ordem dos tiques de entrega (o que não está aqui, como "erro", não é comparado). */
+const ORDEM_STATUS = ['pendente', 'enviada', 'entregue', 'lida'];
+const ordemStatus = (s: string | null | undefined) => ORDEM_STATUS.indexOf(s ?? '');
+
 // ===== Lista e mensagens =====
 
 /** A lista traz as conversas mais recentes até este limite (a tela avisa quando chega nele). */
@@ -117,6 +121,21 @@ export function useListaConversas(filtro: Filtro, busca: string, ativo = true, e
   });
 }
 
+/**
+ * Quantos clientes esperam resposta (todas as conversas, não só o filtro aberto). A chave fica fora de
+ * ['conversas', 'lista'] para não ser recarregada a cada evento do tempo real: confere a cada minuto.
+ */
+export function useContagemAguardando(ativo = true) {
+  return useQuery({
+    queryKey: ['conversas', 'contagem-aguardando'] as const,
+    enabled: ativo,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<number> =>
+      (((await rpc('conversas_listar', { p_filtro: 'sem_resposta', p_busca: null, p_limite: LIMITE_LISTA })) as unknown[] | null) ?? []).length,
+  });
+}
+
 /** Mensagens da conversa com tempo real; `limite` cresce com "carregar anteriores". */
 export function useMensagens(conversaId: string | null, limite = 120) {
   const qc = useQueryClient();
@@ -135,16 +154,34 @@ export function useMensagens(conversaId: string | null, limite = 120) {
         const { data, error } = await supabase.from('mensagens').select('*').eq('conversa_id', conversaId!)
           .lt('criado_em', maisAntiga.criado_em).order('criado_em', { ascending: false }).limit(limite - confirmadas);
         if (error) throw error;
-        return [...((data ?? []).reverse() as MensagemLocal[]), ...atual];
+        // Lê a tela de novo depois da espera: o que chegou pelo tempo real enquanto buscava não se perde
+        const agora = qc.getQueryData<MensagemLocal[]>(cc.msgs(conversaId!)) ?? atual;
+        const jaNaTela = new Set(agora.map((m) => m.id));
+        return [...((data ?? []).reverse() as MensagemLocal[]).filter((m) => !jaNaTela.has(m.id)), ...agora];
       }
       const { data, error } = await supabase.from('mensagens').select('*').eq('conversa_id', conversaId!)
         .order('criado_em', { ascending: false }).limit(limite);
       if (error) throw error;
       const servidor = (data ?? []).reverse() as MensagemLocal[];
+      // Lê a tela de novo depois da espera (o tempo real pode ter trazido mensagens e tiques enquanto buscava)
+      const naTela = qc.getQueryData<MensagemLocal[]>(cc.msgs(conversaId!)) ?? [];
+      const confirmadasNaTela = new Map(naTela.filter((m) => !m.local).map((m) => [m.id, m]));
+      const doServidor = new Set(servidor.map((s) => s.id));
+      const ultimaDoServidor = servidor.length ? Date.parse(servidor[servidor.length - 1].criado_em) : -Infinity;
+      // Mesma mensagem nos dois: fica o status mais adiantado (o tique não volta atrás)
+      const mescladas = servidor.map((s) => {
+        const t = confirmadasNaTela.get(s.id);
+        return t && ordemStatus(s.status) >= 0 && ordemStatus(t.status) > ordemStatus(s.status) ? { ...s, status: t.status } : s;
+      });
+      // Chegaram pelo tempo real depois do retrato do servidor
+      const novasDoTempoReal = [...confirmadasNaTela.values()].filter((m) => !doServidor.has(m.id) && Date.parse(m.criado_em) > ultimaDoServidor);
+      const doServidorETempoReal = novasDoTempoReal.length
+        ? [...mescladas, ...novasDoTempoReal].sort((a, b) => Date.parse(a.criado_em) - Date.parse(b.criado_em))
+        : mescladas;
       // Mantém as bolhas otimistas que o servidor ainda não confirmou (enviando ou com erro antes de gravar)
-      const locais = (qc.getQueryData<MensagemLocal[]>(cc.msgs(conversaId!)) ?? []).filter((m) => m.local && !servidor.some((s) =>
+      const locais = naTela.filter((m) => m.local && !doServidorETempoReal.some((s) =>
         s.origem === 'app' && s.autor_id === m.autor_id && s.tipo === m.tipo && (s.texto ?? '') === (m.texto ?? '')));
-      return [...servidor, ...locais];
+      return [...doServidorETempoReal, ...locais];
     },
   });
   const { refetch } = consulta;
@@ -223,6 +260,8 @@ export function useEnviarMensagem() {
     },
     onMutate: async (p) => {
       if (p.nota) return undefined;
+      // Enviou antes da conversa terminar de carregar: a carga é cancelada aqui e refeita no fim do envio
+      const semDados = qc.getQueryData(cc.msgs(p.conversaId)) === undefined;
       await qc.cancelQueries({ queryKey: cc.msgs(p.conversaId) });
       const local: MensagemLocal = {
         id: `local-${crypto.randomUUID()}`, conversa_id: p.conversaId, wa_id: null, direcao: 'saida',
@@ -234,7 +273,7 @@ export function useEnviarMensagem() {
         previaUrl: p.arquivo ? URL.createObjectURL(p.arquivo) : undefined, arquivo: p.arquivo,
       };
       qc.setQueryData<MensagemLocal[]>(cc.msgs(p.conversaId), (a) => [...(a ?? []), local]);
-      return { localId: local.id };
+      return { localId: local.id, semDados };
     },
     onError: (e, p, ctx) => {
       if (ctx?.localId) {
@@ -245,8 +284,9 @@ export function useEnviarMensagem() {
       // Sem permissão (ex.: conversa transferida): atualiza quem é o dono para a tela reagir
       qc.invalidateQueries({ queryKey: ['conversas', 'uma', p.conversaId] });
     },
-    onSettled: (_d, _e, p) => {
+    onSettled: (_d, _e, p, ctx) => {
       qc.invalidateQueries({ queryKey: ['conversas', 'lista'] });
+      if (ctx?.semDados) qc.invalidateQueries({ queryKey: cc.msgs(p.conversaId) });
       // Se o tempo real atrasar, a lista de mensagens é recarregada do servidor
       setTimeout(() => {
         const atual = qc.getQueryData<MensagemLocal[]>(cc.msgs(p.conversaId));

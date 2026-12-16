@@ -14,17 +14,20 @@ export function VincularLead({ conversaId }: { conversaId: string }) {
 
   useEffect(() => {
     const t = busca.trim();
-    if (t.length < 3) { setResultados([]); return; }
+    if (t.length < 3) { setResultados([]); setBuscando(false); return; }
+    // Resposta de uma busca antiga que chega depois da nova é ignorada
+    let vivo = true;
     const timer = setTimeout(async () => {
       setBuscando(true);
       const digitos = t.replace(/\D/g, '');
       let q = supabase.from('leads').select('id, nome, telefone').is('deleted_at', null).limit(6);
       q = digitos.length >= 4 ? q.ilike('telefone', `%${digitos}%`) : q.ilike('nome', `%${t.replace(/[%_]/g, '')}%`);
       const { data } = await q;
+      if (!vivo) return;
       setResultados(data ?? []);
       setBuscando(false);
     }, 300);
-    return () => clearTimeout(timer);
+    return () => { vivo = false; clearTimeout(timer); };
   }, [busca]);
 
   return (

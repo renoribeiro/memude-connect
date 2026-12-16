@@ -43,8 +43,10 @@ export function NovaConversaDialog({ aberto, aoFechar, aoAbrir, inicial }: {
   }, [aberto, inicial]);
 
   useEffect(() => {
-    if (!aberto) { setBusca(''); setLeads([]); return; }
+    if (!aberto) { setBusca(''); setLeads([]); setBuscando(false); return; }
     const t = busca.trim();
+    // Resposta de uma busca antiga que chega depois da nova é ignorada
+    let vivo = true;
     const timer = setTimeout(async () => {
       setBuscando(true);
       const digitos = t.replace(/\D/g, '');
@@ -55,10 +57,11 @@ export function NovaConversaDialog({ aberto, aoFechar, aoAbrir, inicial }: {
       else if (digitos.length >= 4) q = q.ilike('telefone', `%${digitos}%`);
       else if (t.length >= 2) q = q.ilike('nome', `%${t.replace(/[%_]/g, '')}%`);
       const { data } = await q;
+      if (!vivo) return;
       setLeads(data ?? []);
       setBuscando(false);
     }, 250);
-    return () => clearTimeout(timer);
+    return () => { vivo = false; clearTimeout(timer); };
   }, [busca, aberto]);
 
   const abrir = (leadId: string) => iniciar.mutate({ lead: leadId }, {

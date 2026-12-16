@@ -211,10 +211,12 @@ Deno.serve(async (req) => {
     }
 
     // Mesmo post de antes: usa o que já foi lido (refazer só com "Gerar de novo", no máximo 1 vez a cada 30 s).
-    // Leitura incompleta (página fora do ar, IA sem resposta) tenta de novo sozinha.
-    const recente = cache && Date.now() - new Date(cache.gerado_em).getTime() < 30_000;
-    const incompleta = !!cache?.avisos?.length;
-    if (cache && cache.wp_modified === post.modified && (recente || (!b.forcar && !incompleta))) {
+    // Leitura incompleta (página fora do ar, IA sem resposta) tenta de novo sozinha, no máximo a cada 30 min
+    // (sem isso, cada abertura do kit baixaria a página e chamaria a IA de novo enquanto o site estiver com problema).
+    const idade = cache ? Date.now() - new Date(cache.gerado_em).getTime() : Infinity;
+    const recente = idade < 30_000;
+    const retentar = !!cache?.avisos?.length && idade >= 30 * 60_000;
+    if (cache && cache.wp_modified === post.modified && (recente || (!b.forcar && !retentar))) {
       return json(req, resposta(e, 'cache', compor(e, cache.dados), { gerado_em: cache.gerado_em, avisos: cache.avisos ?? [] }));
     }
 

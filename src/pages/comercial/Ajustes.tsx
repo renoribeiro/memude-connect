@@ -205,6 +205,7 @@ const MENSAGENS_AUTO: { chave: string; quando: string }[] = [
   { chave: 'msg2', quando: 'Ao agendar · "visita agendada com sucesso"' },
   { chave: 'msg3', quando: 'Corretor aceitou · apresenta o corretor' },
   { chave: 'msg3b', quando: 'Corretor aceitou · o corretor segue a conversa' },
+  { chave: 'msg3c', quando: 'Corretor aceitou · foto do corretor e apresentação dele' },
   { chave: 'd3_cliente', quando: '3 dias antes, 10h · lembrete' },
   { chave: 'd1_cliente', quando: 'Véspera, 10h · pede confirmação' },
   { chave: 'd0_cliente', quando: 'No dia, horas antes · lembrete' },

@@ -3,7 +3,11 @@ import { Resend } from "npm:resend@2.0.0";
 import { authorize, readJson } from "../_shared/security.ts";
 import { emailMeMude, escapar } from "../_shared/email-modelo.ts";
 
-const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
+// Chave oficial do Resend (conta portalmemude, domínio memude.com.br verificado), guardada no cofre do banco
+async function chaveResend(db: { rpc: (f: string) => PromiseLike<{ data: unknown }> }): Promise<string | null> {
+  const { data } = await db.rpc("get_resend_api_key");
+  return (data as string | null) || Deno.env.get("RESEND_API_KEY") || null;
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") || "https://core.memudecore.com.br",
@@ -27,11 +31,14 @@ const handler = async (req: Request): Promise<Response> => {
     if (access instanceof Response) return access;
 
     const { email, name, creci, resetUrl }: WelcomeEmailRequest = await readJson(req, 1024 * 1024);
+    const chave = await chaveResend(access.supabase);
+    if (!chave) throw new Error("Chave do Resend não configurada");
+    const resend = new Resend(chave);
 
     console.log("Sending welcome email");
 
     const emailResponse = await resend.emails.send({
-      from: "MeMude Connect <noreply@memude.com>",
+      from: "MeMude Connect <nao-responda@memude.com.br>",
       to: [email],
       subject: "Bem-vindo ao MeMude Connect · crie sua senha",
       html: emailMeMude({

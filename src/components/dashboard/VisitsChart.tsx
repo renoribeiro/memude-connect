@@ -59,7 +59,9 @@ const VisitsChart = () => {
                 .select('data_visita')
                 .gte('data_visita', fromDate)
                 .lte('data_visita', toDate)
-                .is('deleted_at', null);
+                .is('deleted_at', null)
+                // Visita remarcada conta uma vez só: a anterior fica "reagendada" e sai do gráfico
+                .neq('status', 'reagendada');
 
             if (error) throw error;
 
